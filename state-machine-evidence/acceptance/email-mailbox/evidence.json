@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.2.3",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "email-mailbox",
+    "title": "邮箱信箱：IMAP Source 轮询与 Channel 回信"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 17805,
+    "sha256": "8ec12421fa55ebd7b138c5f8de5d0044cdeafc87d177606582378e69b1016a4a"
+  },
+  "machines": [
+    {
+      "id": "imap-polling",
+      "title": "IMAP Source 轮询与健康上报",
+      "initial": "starting",
+      "direction": "LR",
+      "terminal_states": [
+        "deploy-paused",
+        "stopped",
+        "fatal"
+      ],
+      "state_count": 15,
+      "transition_count": 39,
+      "svg": {
+        "file": "imap-polling.svg",
+        "bytes": 53286,
+        "sha256": "1c53038284cb85b42815f6d740e18f4e0b5df3c33df2eda22af357616d07d69a",
+        "width": 2630,
+        "height": 3405
+      },
+      "png": {
+        "file": "imap-polling.png",
+        "bytes": 2002860,
+        "sha256": "f8d360e72c3799020da27ef07978a7d00ed95b8ab0ea4afa3bac758e9fe70ec3",
+        "width": 5260,
+        "height": 6810
+      },
+      "audience": "人类验收者",
+      "summary": "lib/source.js watchEmailSource/pollSourceOnce：每轮读取 Source 配置，连接 IMAP、按文件夹游标过滤解析并投递 Trigger，成功或失败后暂停等待下一轮。"
+    },
+    {
+      "id": "channel-reply",
+      "title": "Channel 回信：OutboundMessage -> SMTP -> sent / gone / 抛出重试",
+      "initial": "outbound",
+      "direction": "LR",
+      "terminal_states": [
+        "sent",
+        "gone",
+        "retry"
+      ],
+      "state_count": 9,
+      "transition_count": 13,
+      "svg": {
+        "file": "channel-reply.svg",
+        "bytes": 24047,
+        "sha256": "b1c21c189da4399f78d6a71e486163706c21987c97fa9f64592e01f6b3b86c82",
+        "width": 3668,
+        "height": 1400
+      },
+      "png": {
+        "file": "channel-reply.png",
+        "bytes": 835843,
+        "sha256": "e60ad80bc37c36caff99b9880f2b805fcb26e593dbc376324b991755bacc4c95",
+        "width": 7336,
+        "height": 2800
+      },
+      "audience": "人类验收者",
+      "summary": "sendEmailReply 与 channel.send 对账号、收件人、凭据和 SMTP 结果的真实分支。"
+    }
+  ]
+}

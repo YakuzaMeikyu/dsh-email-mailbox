@@ -1,0 +1,392 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: email-mailbox
+  title: "邮箱信箱：IMAP Source 轮询与 Channel 回信"
+machines:
+  - id: imap-polling
+    title: "IMAP Source 轮询与健康上报"
+    audience: "人类验收者"
+    summary: "lib/source.js watchEmailSource/pollSourceOnce：每轮读取 Source 配置，连接 IMAP、按文件夹游标过滤解析并投递 Trigger，成功或失败后暂停等待下一轮。"
+    direction: LR
+    initial: starting
+    states:
+      - id: starting
+        label: "启动：等待 ready / 部署检查"
+        note: "await source.ready；检查 source.configured()"
+        tone: info
+      - id: deploy-paused
+        label: "部署检查未通过（退出）"
+        note: "report('paused', 'Waiting for the deployment check')；watcher 返回"
+        tone: warning
+      - id: config
+        label: "读取 Source 配置"
+        note: "source.config('email')；每轮重新读取"
+        tone: neutral
+      - id: paused-off
+        label: "Source 关闭 / 暂停"
+        note: "report('paused', 'The Email Source is off')；等待 5s"
+        tone: warning
+      - id: paused-config
+        label: "白名单为空 / 账号缺失"
+        note: "report('paused', detail)；等待 5s"
+        tone: warning
+      - id: config-error-wait
+        label: "配置读取异常"
+        note: "report('error', detail)；等待 5s，不计入 failures"
+        tone: danger
+      - id: connecting
+        label: "注入凭据 / 连接 IMAP"
+        note: "resolvePassword；connectImap"
+        tone: info
+      - id: folder-scan
+        label: "锁文件夹 / 读游标 / 搜索"
+        note: "只读锁；UIDVALIDITY 校验；搜索 lastUid+1:*"
+        tone: info
+      - id: filtering
+        label: "过滤信封 / 解析原文"
+        note: "prefilter；体积校验；fetchOne；parseRawMessage；逐条推进游标"
+        tone: info
+      - id: triggered
+        label: "生成 Trigger"
+        note: "triggerForMessage 构造 source.receive 入参"
+        tone: info
+      - id: receiving
+        label: "调用 source.receive"
+        note: "成功后才 rememberSeen 并推进游标"
+        tone: info
+      - id: poll-ok-wait
+        label: "本轮成功 / 等待下一轮"
+        note: "report('ready', ...)；暂停 pollSeconds"
+        tone: success
+      - id: poll-error-wait
+        label: "失败退避 / 健康 error"
+        note: "failures+1；>=2 次 report('error')；指数退避"
+        tone: danger
+      - id: stopped
+        label: "已停止"
+        note: "signal.aborted；watcher 退出"
+        tone: neutral
+      - id: fatal
+        label: "启动异常"
+        note: "index.js catch 上报 error 后结束"
+        tone: danger
+    transitions:
+      - from: starting
+        to: deploy-paused
+        event: "部署检查未通过"
+        guard: "typeof source.configured === 'function' && !source.configured()"
+        action: "report('paused', 'Waiting for the deployment check')；watcher 返回"
+      - from: starting
+        to: stopped
+        event: "启动后已中止"
+        guard: "部署检查通过且 signal.aborted"
+        action: "while 条件为假；watcher 返回"
+      - from: starting
+        to: fatal
+        event: "启动异常"
+        guard: "source.ready 拒绝或 watchEmailSource 抛错"
+        action: "index.js catch：source.report(health, { state: 'error' })"
+      - from: starting
+        to: config
+        event: "进入轮询循环"
+        guard: "部署检查通过且未中止"
+        action: "failures = 0；while (!signal.aborted)"
+      - from: config
+        to: config-error-wait
+        event: "读取配置抛错"
+        guard: "source.config('email') 抛错"
+        action: "report('error', detail)；暂停 5s"
+      - from: config
+        to: paused-off
+        event: "Source 关闭"
+        guard: "source.config('email') 返回空"
+        action: "report('paused', 'The Email Source is off')；暂停 5s"
+      - from: config
+        to: paused-config
+        event: "配置不满足"
+        guard: "fromAllowlist 为空 或 sourceAccount 抛 ACCOUNT_NOT_CONFIGURED / ACCOUNT_NOT_FOUND"
+        action: "report('paused', detail)；暂停 5s"
+      - from: config
+        to: connecting
+        event: "配置与账号就绪"
+        guard: "config 有值、白名单非空、sourceAccount 成功"
+        action: "resolvePassword；pollSourceOnce"
+      - from: paused-off
+        to: config
+        event: "暂停结束"
+        guard: "5s 内未中止"
+        action: "重新读取 Source 配置"
+      - from: paused-off
+        to: stopped
+        event: "中止"
+        guard: "signal.aborted"
+        action: "pauseSignal 提前结束；循环退出"
+      - from: paused-config
+        to: config
+        event: "暂停结束"
+        guard: "5s 内未中止"
+        action: "重新读取 Source 配置"
+      - from: paused-config
+        to: stopped
+        event: "中止"
+        guard: "signal.aborted"
+        action: "pauseSignal 提前结束；循环退出"
+      - from: config-error-wait
+        to: config
+        event: "重试读取"
+        guard: "5s 内未中止"
+        action: "重新读取 Source 配置"
+      - from: config-error-wait
+        to: stopped
+        event: "中止"
+        guard: "signal.aborted"
+        action: "pauseSignal 提前结束；循环退出"
+      - from: connecting
+        to: folder-scan
+        event: "连接成功"
+        guard: "connect() 成功"
+        action: "readSeen(source)；遍历 config.folders"
+      - from: connecting
+        to: poll-error-wait
+        event: "凭据/连接失败"
+        guard: "resolvePassword 抛错 或 connectImap 抛错"
+        action: "关闭已创建客户端；failures+1；>=2 次 report('error')"
+      - from: connecting
+        to: stopped
+        event: "失败时已中止"
+        guard: "抛错且 signal.aborted；或 pollSourceOnce 入口 signal.aborted 直接抛 AbortError"
+        action: "break；不增加 failures；finally 移除 abort 监听并 closeImap"
+      - from: folder-scan
+        to: folder-scan
+        event: "UIDVALIDITY 变化 / 游标缺失"
+        guard: "stored.uidValidity != mailbox.uidValidity 或 lastUid 非有限值"
+        action: "重置 email.cursor.<folder> 为 { uidValidity, lastUid: 0 }；从 UID 1 搜索"
+      - from: folder-scan
+        to: folder-scan
+        event: "无新 UID"
+        guard: "search 无 UID > lastUid 且仍有后续文件夹"
+        action: "释放只读锁；进入下一文件夹"
+      - from: folder-scan
+        to: filtering
+        event: "有待处理 UID"
+        guard: "UID 列表非空；取前 maxFetchPerPoll 条"
+        action: "取信封与 X-SA-* 头；按 UID 升序"
+      - from: folder-scan
+        to: poll-ok-wait
+        event: "最后一个文件夹无新 UID"
+        guard: "所有文件夹处理完"
+        action: "释放锁；closeImap；failures=0；report('ready')；暂停 pollSeconds"
+      - from: folder-scan
+        to: poll-error-wait
+        event: "锁/搜索/取信封失败"
+        guard: "getMailboxLock / search / fetch 抛错"
+        action: "释放锁（若已获取）；closeImap；failures+1；>=2 次 report('error')"
+      - from: folder-scan
+        to: stopped
+        event: "失败时已中止"
+        guard: "抛错且 signal.aborted；abort 监听会关闭 IMAP 客户端"
+        action: "break；不增加 failures；finally 移除监听并 closeImap"
+      - from: filtering
+        to: filtering
+        event: "邮件被忽略"
+        guard: "prefilter 未通过：发件人无效/自邮/已 seen/收件人或标签不匹配"
+        action: "不增加 skipped；游标推进到该 UID；处理下一条"
+      - from: filtering
+        to: filtering
+        event: "邮件被跳过"
+        guard: "信封或原文超限 / MIME 解析失败 / 无正文 / 最终过滤未通过"
+        action: "skipped+1；游标推进到该 UID；处理下一条"
+      - from: filtering
+        to: filtering
+        event: "取不到原文"
+        guard: "fetchOne 返回空或不含 source"
+        action: "不增加 skipped；游标推进到该 UID；处理下一条"
+      - from: filtering
+        to: triggered
+        event: "生成 Trigger"
+        guard: "最终过滤通过且正文非空"
+        action: "构造 Trigger 与 channel.address"
+      - from: filtering
+        to: folder-scan
+        event: "当前文件夹处理完"
+        guard: "仍有后续文件夹"
+        action: "释放锁；进入下一文件夹"
+      - from: filtering
+        to: poll-ok-wait
+        event: "全部文件夹处理完"
+        guard: "最后一个文件夹处理完"
+        action: "释放锁；closeImap；failures=0；report('ready')；暂停 pollSeconds"
+      - from: filtering
+        to: poll-error-wait
+        event: "取原文失败"
+        guard: "fetchOne 抛错（解析失败已按 skipped 处理）"
+        action: "该 UID 游标不推进；closeImap；failures+1；>=2 次 report('error')"
+      - from: filtering
+        to: stopped
+        event: "失败时已中止 / 逐条检查中止"
+        guard: "fetchOne 抛错且 signal.aborted；或每封邮件处理前 signal.aborted 抛 AbortError"
+        action: "break；不增加 failures；当前 UID 游标不推进（此前已处理 UID 已推进）"
+      - from: triggered
+        to: receiving
+        event: "调用 receive"
+        guard: "Trigger 已生成"
+        action: "await source.receive(trigger)"
+      - from: receiving
+        to: filtering
+        event: "receive 成功"
+        guard: "source.receive 正常返回"
+        action: "rememberSeen；ingested+1；游标推进到该 UID；处理下一条"
+      - from: receiving
+        to: poll-error-wait
+        event: "receive 失败"
+        guard: "source.receive 抛错"
+        action: "advance=false：游标不推进该 UID、后续邮件不处理；closeImap；failures+1；>=2 次 report('error')"
+      - from: receiving
+        to: stopped
+        event: "失败时已中止"
+        guard: "receive 抛错且 signal.aborted（abort 监听同时关闭 IMAP 客户端）"
+        action: "break；不增加 failures；该 UID 游标不推进"
+      - from: poll-ok-wait
+        to: config
+        event: "等待结束"
+        guard: "pollSeconds 内未中止"
+        action: "重新读取 Source 配置"
+      - from: poll-ok-wait
+        to: stopped
+        event: "中止"
+        guard: "signal.aborted"
+        action: "pauseSignal 提前结束；循环退出"
+      - from: poll-error-wait
+        to: config
+        event: "退避结束"
+        guard: "退避期间未中止"
+        action: "重新读取 Source 配置；failures 保留"
+      - from: poll-error-wait
+        to: stopped
+        event: "中止"
+        guard: "signal.aborted"
+        action: "pauseSignal 提前结束；循环退出"
+    notes:
+      - "依据 lib/source.js 的 watchEmailSource/pollSourceOnce 与 index.js；健康项固定为 email-mailbox，report 自身异常被 try/catch 吞掉。"
+      - "每轮开头重新 source.config('email')；读取抛错 report('error') 后等 5s，Source off、白名单为空、账号缺失/未知 report('paused') 后等 5s；部署检查未通过只 report('paused') 并结束 watcher。"
+      - "每个文件夹只读锁后读取 mailbox.uidValidity 与 email.cursor.<folder>；UIDVALIDITY 变化或游标缺失重置为 { uidValidity, lastUid: 0 }，只取 UID > lastUid、按升序且最多 maxFetchPerPoll 条。"
+      - "每条消息处理完（包括被过滤/跳过、取不到原文）游标推进到该 UID；source.receive 抛错时 advance=false，游标停在该 UID 之前，本轮剩余邮件不再处理；email.seen 只保留最近 200 个键，receive 成功后才 rememberSeen。"
+      - "resolvePassword、连接、锁、search、fetch、fetchOne、receive 等抛错计入 failures；成功后清零；连续 failures >= 2 才 report('error')；退避为 min(60s, 2s * 2^min(failures,5))。"
+      - "成功 report('ready') 后暂停 pollSeconds；pollSourceOnce 入口与每封邮件前检查 signal.aborted 抛 AbortError，连接后 abort 关闭 IMAP，catch 中 signal.aborted 时 break 不计 failures；成功轮询后仍会 report('ready') 再退出；启动期未捕获异常由 index.js 上报 error。"
+  - id: channel-reply
+    title: "Channel 回信：OutboundMessage -> SMTP -> sent / gone / 抛出重试"
+    audience: "人类验收者"
+    summary: "sendEmailReply 与 channel.send 对账号、收件人、凭据和 SMTP 结果的真实分支。"
+    direction: LR
+    initial: outbound
+    states:
+      - id: outbound
+        label: "收到 OutboundMessage"
+        note: "channel.send(host, message)"
+        tone: info
+      - id: account
+        label: "解析邮箱账号"
+        note: "selectAccount(address.account -> defaultAccount)"
+        tone: info
+      - id: recipient
+        label: "解析收件人"
+        note: "normalizeEmail；isEmailAddress"
+        tone: info
+      - id: credentials
+        label: "注入凭据"
+        note: "resolvePassword(env / 密码文件)"
+        tone: info
+      - id: compose
+        label: "构造并校验邮件"
+        note: "sendMail 校验；生成稳定 Message-ID"
+        tone: info
+      - id: smtp
+        label: "SMTP sendMail"
+        note: "transport.sendMail；finally close"
+        tone: info
+      - id: sent
+        label: "sent"
+        note: "返回 'sent'，Outbox 完成"
+        tone: success
+      - id: gone
+        label: "gone（永久失败）"
+        note: "返回 'gone'，Outbox 不再重试"
+        tone: danger
+      - id: retry
+        label: "抛出异常（重试）"
+        note: "非永久错误抛给 Outbox 退避重试"
+        tone: warning
+    transitions:
+      - from: outbound
+        to: account
+        event: "开始回信"
+        guard: "OutboundMessage 进入 channel.send"
+        action: "读取 message.channel.address；selectAccount"
+      - from: account
+        to: gone
+        event: "账号不存在"
+        guard: "MailboxError ACCOUNT_NOT_FOUND"
+        action: "return 'gone'"
+      - from: account
+        to: retry
+        event: "账号未配置/非法"
+        guard: "ACCOUNT_NOT_CONFIGURED 或账号 id 格式错误（INVALID_CONFIG）"
+        action: "抛出异常"
+      - from: account
+        to: recipient
+        event: "账号解析完成"
+        guard: "账号存在"
+        action: "normalizeEmail(address.to)"
+      - from: recipient
+        to: gone
+        event: "收件人无效"
+        guard: "to 不是合法邮箱地址（含空）"
+        action: "return 'gone'；不解析密码、不连接 SMTP"
+      - from: recipient
+        to: credentials
+        event: "收件人有效"
+        guard: "isEmailAddress(to) 通过"
+        action: "resolvePassword"
+      - from: credentials
+        to: retry
+        event: "凭据缺失"
+        guard: "ACCOUNT_PASSWORD_MISSING（环境变量未设、密码文件不可读或为空）"
+        action: "抛出异常"
+      - from: credentials
+        to: compose
+        event: "凭据就绪"
+        guard: "resolvePassword 返回密码"
+        action: "text = String(message.text)；sendMail 构造邮件"
+      - from: compose
+        to: retry
+        event: "消息校验/传输创建失败"
+        guard: "INVALID_ARGUMENT（正文超 maxOutboundBytes、收件人非法或超过 50、主题/头含换行等）或其他 isPermanentSmtpFailure 为假的错误"
+        action: "抛出异常，由 Outbox 重试"
+      - from: compose
+        to: smtp
+        event: "开始发送"
+        guard: "校验通过且 transport 创建成功"
+        action: "transport.sendMail({...headers})；finally close"
+      - from: smtp
+        to: sent
+        event: "SMTP 接受"
+        guard: "sendMail 返回且 accepted 非空"
+        action: "return 'sent'"
+      - from: smtp
+        to: gone
+        event: "SMTP 永久失败 / 无人接收"
+        guard: "accepted 为空 或 isPermanentSmtpFailure(error)（responseCode 或 response 首行 550-554）"
+        action: "return 'gone'"
+      - from: smtp
+        to: retry
+        event: "临时/认证失败"
+        guard: "EAUTH / ETIMEDOUT / ECONNECTION / 530 / 534 / 535 等非永久错误"
+        action: "close transport；抛出异常，由 Outbox 重试"
+    notes:
+      - "依据 lib/source.js sendEmailReply/createEmailKind.channel.send、lib/mailbox.js sendMail/isPermanentSmtpFailure 与 lib/config.js selectAccount/resolvePassword。"
+      - "账号按 address.account 回退 defaultAccount 选择：ACCOUNT_NOT_FOUND 返回 gone；ACCOUNT_NOT_CONFIGURED 或账号 id 格式错误抛出；收件人 normalizeEmail 后未通过 isEmailAddress 直接 gone，且不解析密码、不连接 SMTP。"
+      - "密码由 resolvePassword 注入（passwordEnv 或受限 passwordFile）；缺失 ACCOUNT_PASSWORD_MISSING 抛出。正文按 UTF-8 字节对照 maxOutboundBytes；主题与 X-SA-* 头必须单行；Message-ID = outboundMessageId(account, message.id)，重试稳定。"
+      - "sendMail 成功但 accepted 为空返回 gone；否则返回 sent；transport 在 finally 中 close。"
+      - "isPermanentSmtpFailure：responseCode 550-554 或 response 以 5xx 开头且数值 550-554 为永久；EAUTH/ETIMEDOUT/ECONNECTION 与 530/534/535 等认证错误恒非永久。永久错误在 channel.send 内转 gone，其余抛给 Outbox 退避重试。"
+      - "channel.allowed 是宿主预检（to 为合法邮箱且 account 存在于插件 accounts）；link 返回空 URL；channel.send 的 catch 对 sendEmailReply 抛出的任意错误调用 isPermanentSmtpFailure，为真转 gone，否则抛出；本图一次调用中的 retry 终止于抛出，重试发生在外层 Outbox。"
