@@ -7,7 +7,7 @@ machines:
   - id: publish-workflow
     title: "GitHub Actions 发布：tag -> 校验 -> 版本探测 -> npm publish"
     audience: "人类验收者"
-    summary: ".github/workflows/publish.yml 在推送 v* tag 时校验 tag 与 package.json 版本一致，串行运行 npm ci、测试、lint、工具契约与 DSH profile 安装检查，再按 registry 同版本是否已存在决定 npm publish 或跳过。"
+    summary: ".github/workflows/publish.yml 在推送 v* tag 时校验 tag 与 package.json 版本一致，用 Node 26.13.1 从 npm 安装固定版本 pfk 与 @deepseek-ai/dsh@latest，串行运行 npm ci、测试（含工作流安装断言）、lint、工具契约与 DSH profile 安装检查，再按 registry 同版本是否已存在决定 npm publish 或跳过。"
     direction: LR
     initial: tag-push
     states:
@@ -29,7 +29,7 @@ machines:
         tone: danger
       - id: install-tools
         label: "安装 pfk / pnpm / DSH CLI"
-        note: "npm install -g @yakuzaryo/project-framework-kit@0.3.0；npm install -g pnpm@12.18.0 @deepseek-ai/dsh@0.3.0-rc.4"
+        note: "Install pfk：npm install -g @yakuzaryo/project-framework-kit@0.3.0；Install pnpm and DSH CLI：npm install -g pnpm@12.18.0 @deepseek-ai/dsh@latest"
         tone: info
       - id: npm-ci
         label: "npm ci"
@@ -37,7 +37,7 @@ machines:
         tone: neutral
       - id: npm-test
         label: "npm test"
-        note: "test/package.test.mjs 校验包清单与 npm pack 内容；test/mailbox.test.mjs 用本地 IMAP/SMTP 驱动真实邮件库"
+        note: "test/package.test.mjs 校验包清单、npm pack 内容与两 workflow 的 dsh@latest；test/workflows.test.mjs 校验 pfk 从 npm 固定版本安装且 lint 在其后；test/mailbox.test.mjs 用本地 IMAP/SMTP 驱动真实邮件库"
         tone: info
       - id: lint
         label: "npm run lint"
@@ -106,7 +106,7 @@ machines:
       - from: npm-test
         to: failure
         event: "测试失败"
-        guard: "清单、pack、IMAP/SMTP 任一断言失败"
+        guard: "清单、pack、工作流断言、IMAP/SMTP 任一断言失败"
       - from: lint
         to: e2e-tools
         event: "注释检查通过"
@@ -149,10 +149,128 @@ machines:
       - "发布步骤先 npm view <name>@<version>；已存在则仅打印 already published 并跳过发布。"
       - "npm publish 使用 --access public --provenance --registry https://registry.npmjs.org，凭据来自 NPM_TOKEN secret。"
       - "该校验依赖 npm Trusted Publishing 或 NPM_TOKEN secret；工作流只读仓库内容并申请 id-token write 用于 provenance。"
+      - "测试断言 ci.yml 与 publish.yml 只安装 @deepseek-ai/dsh@latest，且 pfk 以固定版本从 npm 安装、npm run lint 位于其后。"
+  - id: ci-workflow
+    title: "GitHub Actions CI：push main / PR -> 测试 -> lint -> e2e"
+    audience: "人类验收者"
+    summary: ".github/workflows/ci.yml 在 push 到 main 与 pull_request 时，用 Node 24 从 npm 安装固定版本 pfk、pnpm 与最新 DSH CLI，串行运行 npm ci、测试（含工作流安装断言）、lint、工具契约与 DSH profile 安装检查，任一步骤失败即 job 失败。"
+    direction: LR
+    initial: trigger
+    states:
+      - id: trigger
+        label: "push main / pull_request"
+        note: "on.push.branches: main；on.pull_request；jobs.verify runs-on ubuntu-latest"
+        tone: info
+      - id: checkout-setup
+        label: "checkout + setup-node"
+        note: "actions/checkout@v4；actions/setup-node@v4：node-version '24'"
+        tone: neutral
+      - id: install-pfk
+        label: "从 npm 安装 pfk"
+        note: "npm install -g @yakuzaryo/project-framework-kit@0.3.0"
+        tone: info
+      - id: install-tools
+        label: "安装 pnpm 与 DSH CLI"
+        note: "npm install -g pnpm@12.18.0 @deepseek-ai/dsh@latest"
+        tone: info
+      - id: npm-ci
+        label: "npm ci"
+        note: "按 package-lock.json 安装依赖"
+        tone: neutral
+      - id: npm-test
+        label: "npm test"
+        note: "test/package.test.mjs 校验清单、npm pack 与两 workflow 的 dsh@latest；test/workflows.test.mjs 校验 pfk 从 npm 固定版本安装且 lint 在其后；test/mailbox.test.mjs 用本地 IMAP/SMTP 驱动真实邮件库"
+        tone: info
+      - id: lint
+        label: "npm run lint"
+        note: "pfk lint 禁止注释检查"
+        tone: info
+      - id: e2e-tools
+        label: "工具契约检查"
+        note: "node scripts/e2e-dsh-tools.mjs：用已安装 DSH 的 @deepseek-ai/dsh-tools 校验四个工具、注册、email SourceKind 与 watcher 健康"
+        tone: info
+      - id: e2e-profile
+        label: "DSH profile 安装检查"
+        note: "node scripts/e2e-dsh.mjs：npm pack tarball、临时 DSH_HOME、dsh plugin add、bundles 与 --dump-config 校验"
+        tone: info
+      - id: success
+        label: "CI 通过"
+        note: "全部步骤退出 0；job verify 成功"
+        tone: success
+      - id: failure
+        label: "任一步骤失败"
+        note: "checkout、setup-node、npm install、npm ci、测试、lint、e2e 任一步非 0 即停止，job 失败"
+        tone: danger
+    transitions:
+      - from: trigger
+        to: checkout-setup
+        event: "workflow 开始"
+        action: "checkout 仓库并配置 Node 24"
+      - from: checkout-setup
+        to: install-pfk
+        event: "环境就绪"
+      - from: checkout-setup
+        to: failure
+        event: "checkout 或 setup-node 失败"
+        guard: "步骤退出非 0"
+      - from: install-pfk
+        to: install-tools
+        event: "pfk 安装完成"
+      - from: install-pfk
+        to: failure
+        event: "pfk 安装失败"
+        guard: "npm install -g 非 0"
+      - from: install-tools
+        to: npm-ci
+        event: "工具安装完成"
+      - from: install-tools
+        to: failure
+        event: "工具安装失败"
+        guard: "npm install -g 非 0"
+      - from: npm-ci
+        to: npm-test
+        event: "依赖安装完成"
+      - from: npm-ci
+        to: failure
+        event: "npm ci 失败"
+      - from: npm-test
+        to: lint
+        event: "测试通过"
+      - from: npm-test
+        to: failure
+        event: "测试失败"
+        guard: "清单、pack、工作流断言、IMAP/SMTP 任一断言失败"
+      - from: lint
+        to: e2e-tools
+        event: "注释检查通过"
+      - from: lint
+        to: failure
+        event: "注释检查失败"
+      - from: e2e-tools
+        to: e2e-profile
+        event: "工具契约通过"
+      - from: e2e-tools
+        to: failure
+        event: "工具契约失败"
+        guard: "Schema、参数、输出、注册、SourceKind 或健康断言抛错"
+      - from: e2e-profile
+        to: success
+        event: "profile 检查通过"
+        action: "job verify 成功"
+      - from: e2e-profile
+        to: failure
+        event: "profile 检查失败"
+        guard: "安装、bundles 或 --dump-config 缺少预期"
+    notes:
+      - "工作流由 push 到 main 与 pull_request 触发；Node 固定 24，DSH CLI 安装 @deepseek-ai/dsh@latest 不固定版本。"
+      - "pfk 通过 npm install -g @yakuzaryo/project-framework-kit@0.3.0 安装，供 npm run lint 使用，不再从 GitHub Release 下载二进制。"
+      - "所有步骤串行执行；任一步非 0 退出即失败，后续步骤不执行。"
+      - "npm test 包含 test/package.test.mjs 的 dsh@latest 断言与 test/workflows.test.mjs 的 pfk npm 安装断言。"
+      - "e2e 步骤使用 PATH 上刚安装的最新 DSH CLI 校验工具契约与全新 profile 安装。"
   - id: package-install
     title: "包清单、npm pack 与全新 DSH profile 安装"
     audience: "人类验收者"
-    summary: "test/package.test.mjs 校验作用域包名、publishConfig、bundle 清单与 npm pack 文件集合；scripts/e2e-dsh.mjs 把 tarball 安装进全新 DSH_HOME 的 mailbox profile，校验 bundles 记录与 --dump-config 组合结果。"
+    summary: "test/package.test.mjs 校验作用域包名、publishConfig、bundle 清单、npm pack 文件集合与两 workflow 只安装 @deepseek-ai/dsh@latest；test/workflows.test.mjs 校验 pfk 从 npm 安装且 lint 在其后；scripts/e2e-dsh.mjs 把 tarball 安装进全新 DSH_HOME 的 mailbox profile，校验 bundles 记录与 --dump-config 组合结果。"
     direction: LR
     initial: manifest
     states:
@@ -171,6 +289,14 @@ machines:
       - id: pack-fail
         label: "pack 断言失败"
         note: "tarball 文件名、必需文件或开发目录排除断言失败"
+        tone: danger
+      - id: workflow-assert
+        label: "工作流安装断言"
+        note: "package.test.mjs：ci.yml 与 publish.yml 的 @deepseek-ai/dsh@<spec> 必须只有 latest；workflows.test.mjs：无 GitHub Release 下载、npm install -g @yakuzaryo/project-framework-kit@<x.y.z> 存在、npm run lint 在其后"
+        tone: info
+      - id: workflow-fail
+        label: "工作流断言失败"
+        note: "dsh 规格不是仅 latest、仍下载 Release 二进制、未用 npm 固定版本安装 pfk 或 lint 早于安装即抛 AssertionError"
         tone: danger
       - id: pack-tarball
         label: "e2e 生成 tarball"
@@ -218,13 +344,21 @@ machines:
         event: "任一断言失败"
         guard: "name、version、publishConfig、files、engines 或 patch 名称不符"
       - from: pack
-        to: pack-tarball
+        to: workflow-assert
         event: "pack 内容断言通过"
-        action: "e2e-dsh.mjs 用 npm pack 生成可安装 tarball"
+        action: "继续执行 npm test 的工作流安装断言"
       - from: pack
         to: pack-fail
         event: "pack 断言失败"
         guard: "缺少必需文件或包含 test/scripts/.github/.task/.agents/node_modules/state-machine-evidence"
+      - from: workflow-assert
+        to: pack-tarball
+        event: "工作流断言通过"
+        action: "e2e-dsh.mjs 用 npm pack 生成可安装 tarball"
+      - from: workflow-assert
+        to: workflow-fail
+        event: "工作流断言失败"
+        guard: "dsh 规格、pfk 安装来源或 lint 顺序不符"
       - from: pack-tarball
         to: install
         event: "tarball 生成"
@@ -261,12 +395,12 @@ machines:
         event: "缺少预期行"
         guard: "bundle 层、插件行 id 或带作用域 name 缺失"
     notes:
-      - "test/package.test.mjs 固化包清单与 npm pack 内容：name/version/publishConfig/files/engines 与 cordis.patch.yml 的 id/name。"
+      - "test/package.test.mjs 固化包清单与 npm pack 内容：name/version/publishConfig/files/engines 与 cordis.patch.yml 的 id/name，并断言 ci.yml 与 publish.yml 只安装 @deepseek-ai/dsh@latest。"
+      - "test/workflows.test.mjs 固化两工作流不使用 GitHub Release 下载 pfk、以 npm install -g @yakuzaryo/project-framework-kit@<x.y.z> 安装固定版本且 npm run lint 位于其后。"
       - "pack 只包含运行时文件，排除 test、scripts、.github、.task、.agents、node_modules 与 state-machine-evidence。"
       - "scripts/e2e-dsh.mjs 用 npm pack --ignore-scripts 生成 tarball，在临时 DSH_HOME 中安装到 mailbox profile；README 的 registry 安装命令是 dsh plugin --profile mailbox add @yakuzaryo/dsh-email-mailbox@0.1.0。"
       - "profile 的 dsh.profile.bundles 必须包含 @yakuzaryo/dsh-email-mailbox；--dump-config 必须出现 bundle 层、插件行 id 与带作用域 name。"
-      - "e2e-dsh.mjs 在 finally 删除临时 DSH_HOME 与 pack 目录；任一断言或命令失败都会抛错并以非 0 退出。"
-      - "没有账号配置也能加载插件；mail_* 工具执行时才报 ACCOUNT_NOT_CONFIGURED。"
+      - "e2e-dsh.mjs 在 finally 删除临时 DSH_HOME 与 pack 目录；任一断言或命令失败都会抛错并以非 0 退出；没有账号配置也能加载插件，mail_* 工具执行时才报 ACCOUNT_NOT_CONFIGURED。"
   - id: tool-contract
     title: "DSH 工具契约、注册与可选 orchestrator SourceKind"
     audience: "人类验收者"

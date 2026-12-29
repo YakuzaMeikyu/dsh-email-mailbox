@@ -24,7 +24,7 @@ jobs:
       - name: Install pfk
         run: npm install -g @yakuzaryo/project-framework-kit@0.3.0
       - name: Install pnpm and DSH CLI
-        run: npm install -g pnpm@12.18.0 @deepseek-ai/dsh@0.3.0-rc.4
+        run: npm install -g pnpm@12.18.0 @deepseek-ai/dsh@latest
       - run: npm ci
       - run: npm test
       - run: npm run lint
