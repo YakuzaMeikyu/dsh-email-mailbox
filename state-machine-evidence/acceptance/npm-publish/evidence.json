@@ -12,8 +12,8 @@
   },
   "source": {
     "file": "acceptance.yaml",
-    "bytes": 16664,
-    "sha256": "873822883ac5ea6e53dd3a598248e567f83e1d2a155cd4fe1679e83d13a6a3b3"
+    "bytes": 23236,
+    "sha256": "8431ee10745a2d6210dbd7971e32703c851d92a7e7baa48fe109d7cd8fe3f324"
   },
   "machines": [
     {
@@ -31,20 +31,48 @@
       "transition_count": 20,
       "svg": {
         "file": "publish-workflow.svg",
-        "bytes": 28254,
-        "sha256": "7f6a530f00f97a395de2e1c395dc10db0ac4268167def4aba07296d4c5d8884e",
+        "bytes": 29403,
+        "sha256": "ea8ee1320a7a3217804579d7c1b12bab7c757136cd592a0412876b66496e6a12",
         "width": 5687,
-        "height": 1276
+        "height": 1314
       },
       "png": {
         "file": "publish-workflow.png",
-        "bytes": 1183866,
-        "sha256": "b505897b5f91e6f05e5a9cf4cc23f3725985582a540b3d1d41fdb32bf1e0db4d",
+        "bytes": 1260362,
+        "sha256": "f00ba9727d737b44425ef73c4c7069d94c45bc0bb01479d9a59cfa89d7439409",
         "width": 11374,
-        "height": 2552
+        "height": 2628
       },
       "audience": "人类验收者",
-      "summary": ".github/workflows/publish.yml 在推送 v* tag 时校验 tag 与 package.json 版本一致，串行运行 npm ci、测试、lint、工具契约与 DSH profile 安装检查，再按 registry 同版本是否已存在决定 npm publish 或跳过。"
+      "summary": ".github/workflows/publish.yml 在推送 v* tag 时校验 tag 与 package.json 版本一致，用 Node 26.13.1 从 npm 安装固定版本 pfk 与 @deepseek-ai/dsh@latest，串行运行 npm ci、测试（含工作流安装断言）、lint、工具契约与 DSH profile 安装检查，再按 registry 同版本是否已存在决定 npm publish 或跳过。"
+    },
+    {
+      "id": "ci-workflow",
+      "title": "GitHub Actions CI：push main / PR -> 测试 -> lint -> e2e",
+      "initial": "trigger",
+      "direction": "LR",
+      "terminal_states": [
+        "success",
+        "failure"
+      ],
+      "state_count": 11,
+      "transition_count": 17,
+      "svg": {
+        "file": "ci-workflow.svg",
+        "bytes": 23454,
+        "sha256": "3309f0e6a8fbd2bd38abe0bd3caa8322fe06ed985f2f6c45404fa48b0ffc8403",
+        "width": 4749,
+        "height": 1233
+      },
+      "png": {
+        "file": "ci-workflow.png",
+        "bytes": 980728,
+        "sha256": "05b785f70aa80b760e6f36248470ae9d287494f87e010ea1e597e5fd186634b1",
+        "width": 9498,
+        "height": 2466
+      },
+      "audience": "人类验收者",
+      "summary": ".github/workflows/ci.yml 在 push 到 main 与 pull_request 时，用 Node 24 从 npm 安装固定版本 pfk、pnpm 与最新 DSH CLI，串行运行 npm ci、测试（含工作流安装断言）、lint、工具契约与 DSH profile 安装检查，任一步骤失败即 job 失败。"
     },
     {
       "id": "package-install",
@@ -54,29 +82,30 @@
       "terminal_states": [
         "manifest-fail",
         "pack-fail",
+        "workflow-fail",
         "report",
         "command-fail",
         "bundles-fail",
         "dump-fail"
       ],
-      "state_count": 13,
-      "transition_count": 14,
+      "state_count": 15,
+      "transition_count": 16,
       "svg": {
         "file": "package-install.svg",
-        "bytes": 25921,
-        "sha256": "c8548dfc38799ba90f4fc4d9e19a86c50634154aa9ac6999447909be3a1da379",
-        "width": 4100,
-        "height": 1199
+        "bytes": 30059,
+        "sha256": "c54ca0461b9caf306de7382410c261ab7c06c423ad24cb90e89f8d818799244e",
+        "width": 4630,
+        "height": 1301
       },
       "png": {
         "file": "package-install.png",
-        "bytes": 980464,
-        "sha256": "9521ba575d1e309d79fe8d8c31691470ecaf7007ae820ee3d40a9c4e594be9ab",
-        "width": 8200,
-        "height": 2398
+        "bytes": 1301835,
+        "sha256": "f005796d01647a0e3bde840c831c4f6612772c80c3e8ddcfc7d1ab55b185dbfc",
+        "width": 9260,
+        "height": 2602
       },
       "audience": "人类验收者",
-      "summary": "test/package.test.mjs 校验作用域包名、publishConfig、bundle 清单与 npm pack 文件集合；scripts/e2e-dsh.mjs 把 tarball 安装进全新 DSH_HOME 的 mailbox profile，校验 bundles 记录与 --dump-config 组合结果。"
+      "summary": "test/package.test.mjs 校验作用域包名、publishConfig、bundle 清单、npm pack 文件集合与两 workflow 只安装 @deepseek-ai/dsh@latest；test/workflows.test.mjs 校验 pfk 从 npm 安装且 lint 在其后；scripts/e2e-dsh.mjs 把 tarball 安装进全新 DSH_HOME 的 mailbox profile，校验 bundles 记录与 --dump-config 组合结果。"
     },
     {
       "id": "tool-contract",
