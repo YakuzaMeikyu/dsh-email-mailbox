@@ -4,7 +4,7 @@
 - kind：`pr`
 - 场景：把 `dsh-email-mailbox` 发布为 npm 包 `@yakuzaryo/dsh-email-mailbox`：GitHub Actions 在 `v*` tag 上校验 tag 与 `package.json` 版本一致，串行执行 `npm ci`、测试、lint、工具契约与 DSH profile 安装检查，再按 registry 同版本是否已存在决定 `npm publish --access public --provenance` 或幂等跳过；同时校验作用域包名、`publishConfig`、bundle 清单、`npm pack` 文件集合、全新 DSH profile 的 tarball/registry 安装与 `--dump-config` 组合结果，以及四个工具的注册与可选 orchestrator `email` SourceKind。CI 与发布工作流从 npm 安装 `@yakuzaryo/project-framework-kit@0.3.0` 提供 `pfk`（不再从 GitHub Release 下载二进制），并安装 `@deepseek-ai/dsh@latest`（不固定 DSH 版本）；`test/package.test.mjs` 断言两个工作流只安装 `@latest`，`test/workflows.test.mjs` 断言 pfk 从 npm 固定版本安装且 `npm run lint` 位于安装之后。
 - 基线提交：`29be1d1`
-- 改动提交：`d7301b6`（两个工作流安装 `@deepseek-ai/dsh@latest`、`test/package.test.mjs` 断言与文档）及本次证据刷新提交
+- 改动提交：`d7301b6`（两个工作流安装 `@deepseek-ai/dsh@latest`、`test/package.test.mjs` 断言与文档）及证据刷新提交 `5d4981c` / 链接回填提交
 - 定义文件：`acceptance.yaml`
 - 证据记录：`evidence.json`
 
@@ -33,11 +33,11 @@
 
 PR：https://github.com/YakuzaMeikyu/dsh-email-mailbox/pull/5
 
-- `publish-workflow.png`：待主 agent 上传 PR #5 附件后补充
-- `publish-workflow.svg`：待主 agent 上传 PR #5 附件后补充
-- `ci-workflow.png`：待主 agent 上传 PR #5 附件后补充
-- `ci-workflow.svg`：待主 agent 上传 PR #5 附件后补充
-- `package-install.png`：待主 agent 上传 PR #5 附件后补充
-- `package-install.svg`：待主 agent 上传 PR #5 附件后补充
+- `publish-workflow.png`：https://github.com/user-attachments/assets/045384f4-52a6-4908-8b60-4502e3eaa660
+- `publish-workflow.svg`：https://github.com/user-attachments/assets/3cfda1ca-45a3-4edc-99cc-e6f039fc3a80
+- `ci-workflow.png`：https://github.com/user-attachments/assets/6fcd4242-03fe-413a-8dd3-710e1c8c6f90
+- `ci-workflow.svg`：https://github.com/user-attachments/assets/05e60f95-be3c-4be4-9e6b-e112225d3ee4
+- `package-install.png`：https://github.com/user-attachments/assets/b556ebb3-c59c-4ca9-9d4a-3079b2e2ef53
+- `package-install.svg`：https://github.com/user-attachments/assets/bcec2976-7156-4ed0-8073-10b71fbce2e2
 - `tool-contract.png`：https://github.com/user-attachments/assets/20d5fab0-632d-4ea0-9e02-c867952b2e68
 - `tool-contract.svg`：https://github.com/user-attachments/assets/7078cf70-7ac8-425e-8199-f5a82036bd80
