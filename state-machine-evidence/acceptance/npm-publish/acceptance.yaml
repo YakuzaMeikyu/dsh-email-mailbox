@@ -1,0 +1,379 @@
+schema_version: 1
+acceptance:
+  kind: pr
+  id: npm-publish
+  title: "npm 发布 @yakuzaryo/dsh-email-mailbox 与全新 DSH profile 安装"
+machines:
+  - id: publish-workflow
+    title: "GitHub Actions 发布：tag -> 校验 -> 版本探测 -> npm publish"
+    audience: "人类验收者"
+    summary: ".github/workflows/publish.yml 在推送 v* tag 时校验 tag 与 package.json 版本一致，串行运行 npm ci、测试、lint、工具契约与 DSH profile 安装检查，再按 registry 同版本是否已存在决定 npm publish 或跳过。"
+    direction: LR
+    initial: tag-push
+    states:
+      - id: tag-push
+        label: "推送 v* tag"
+        note: "on.push.tags: 'v*'；permissions: contents read、id-token write"
+        tone: info
+      - id: checkout
+        label: "checkout + setup-node"
+        note: "actions/checkout@v4；actions/setup-node@v4：node-version 26.13.1、registry-url https://registry.npmjs.org、cache npm"
+        tone: neutral
+      - id: tag-check
+        label: "校验 tag 与 package.json 版本"
+        note: "test \"v$(node -p \"require('./package.json').version\")\" = \"$GITHUB_REF_NAME\"；不一致即非 0"
+        tone: info
+      - id: tag-mismatch
+        label: "tag 与版本不一致（失败）"
+        note: "版本校验步骤退出非 0，后续步骤不执行"
+        tone: danger
+      - id: install-tools
+        label: "安装 pfk / pnpm / DSH CLI"
+        note: "curl 下载 pfk v0.2.3 到 /usr/local/bin/pfk；npm install -g pnpm@12.18.0 @deepseek-ai/dsh@0.3.0-rc.4"
+        tone: info
+      - id: npm-ci
+        label: "npm ci"
+        note: "按 package-lock.json 安装依赖"
+        tone: neutral
+      - id: npm-test
+        label: "npm test"
+        note: "test/package.test.mjs 校验包清单与 npm pack 内容；test/mailbox.test.mjs 用本地 IMAP/SMTP 驱动真实邮件库"
+        tone: info
+      - id: lint
+        label: "npm run lint"
+        note: "pfk lint 禁止注释检查"
+        tone: info
+      - id: e2e-tools
+        label: "工具契约检查"
+        note: "node scripts/e2e-dsh-tools.mjs：用已安装 DSH 的 @deepseek-ai/dsh-tools 校验四个工具、注册、email SourceKind 与 watcher 健康"
+        tone: info
+      - id: e2e-profile
+        label: "DSH profile 安装检查"
+        note: "node scripts/e2e-dsh.mjs：npm pack tarball、临时 DSH_HOME、dsh plugin add、bundles 与 --dump-config 校验"
+        tone: info
+      - id: version-check
+        label: "查询版本是否已发布"
+        note: "npm view <name>@<version> version --registry=https://registry.npmjs.org"
+        tone: info
+      - id: publish
+        label: "npm publish"
+        note: "npm publish --access public --provenance --registry=https://registry.npmjs.org；NODE_AUTH_TOKEN=${{ secrets.NPM_TOKEN }}"
+        tone: info
+      - id: published
+        label: "发布成功"
+        note: "新版本写入 registry；job 成功"
+        tone: success
+      - id: already-published
+        label: "同版本已发布（跳过）"
+        note: "echo \"$spec already published\"；job 成功，不执行 npm publish"
+        tone: success
+      - id: failure
+        label: "任一步骤失败（不发布）"
+        note: "npm ci、测试、lint、工具契约、profile 检查或发布任一步非 0 即停止"
+        tone: danger
+    transitions:
+      - from: tag-push
+        to: checkout
+        event: "workflow 开始"
+        action: "checkout 仓库并配置 Node"
+      - from: checkout
+        to: tag-check
+        event: "环境就绪"
+      - from: tag-check
+        to: install-tools
+        event: "版本一致"
+        guard: "v<version> == GITHUB_REF_NAME"
+      - from: tag-check
+        to: tag-mismatch
+        event: "版本不一致"
+        guard: "test 比较失败"
+      - from: install-tools
+        to: npm-ci
+        event: "工具安装完成"
+      - from: install-tools
+        to: failure
+        event: "安装失败"
+        guard: "curl 或 npm install -g 非 0"
+      - from: npm-ci
+        to: npm-test
+        event: "依赖安装完成"
+      - from: npm-ci
+        to: failure
+        event: "npm ci 失败"
+      - from: npm-test
+        to: lint
+        event: "测试通过"
+      - from: npm-test
+        to: failure
+        event: "测试失败"
+        guard: "清单、pack、IMAP/SMTP 任一断言失败"
+      - from: lint
+        to: e2e-tools
+        event: "注释检查通过"
+      - from: lint
+        to: failure
+        event: "注释检查失败"
+      - from: e2e-tools
+        to: e2e-profile
+        event: "工具契约通过"
+      - from: e2e-tools
+        to: failure
+        event: "工具契约失败"
+        guard: "Schema、参数、输出、注册、SourceKind 或健康断言抛错"
+      - from: e2e-profile
+        to: version-check
+        event: "profile 检查通过"
+      - from: e2e-profile
+        to: failure
+        event: "profile 检查失败"
+        guard: "安装、bundles 或 --dump-config 缺少预期"
+      - from: version-check
+        to: already-published
+        event: "npm view 返回版本"
+        guard: "同版本已存在"
+      - from: version-check
+        to: publish
+        event: "未查到该版本"
+        guard: "npm view 非 0（404 或查询错误）"
+      - from: publish
+        to: published
+        event: "发布完成"
+        guard: "npm publish 退出 0"
+      - from: publish
+        to: failure
+        event: "发布失败"
+        guard: "provenance、Token 或网络等错误"
+    notes:
+      - "工作流由 push tag 'v*' 触发；tag 不等于 package.json 的 v<version> 时在版本校验步骤失败。"
+      - "所有校验步骤在发布之前串行执行；任一失败 job 失败，不会执行 npm publish。"
+      - "发布步骤先 npm view <name>@<version>；已存在则仅打印 already published 并跳过发布。"
+      - "npm publish 使用 --access public --provenance --registry https://registry.npmjs.org，凭据来自 NPM_TOKEN secret。"
+      - "该校验依赖 npm Trusted Publishing 或 NPM_TOKEN secret；工作流只读仓库内容并申请 id-token write 用于 provenance。"
+  - id: package-install
+    title: "包清单、npm pack 与全新 DSH profile 安装"
+    audience: "人类验收者"
+    summary: "test/package.test.mjs 校验作用域包名、publishConfig、bundle 清单与 npm pack 文件集合；scripts/e2e-dsh.mjs 把 tarball 安装进全新 DSH_HOME 的 mailbox profile，校验 bundles 记录与 --dump-config 组合结果。"
+    direction: LR
+    initial: manifest
+    states:
+      - id: manifest
+        label: "包清单与 bundle 声明"
+        note: "package.test.mjs：name/version/无 private/publishConfig/files/engines；cordis.patch.yml 的 id 与带作用域包名"
+        tone: info
+      - id: manifest-fail
+        label: "清单断言失败"
+        note: "断言不符抛 AssertionError，npm test 失败"
+        tone: danger
+      - id: pack
+        label: "npm pack 内容校验"
+        note: "npm pack --dry-run --json --ignore-scripts；解析 packed 文件列表"
+        tone: info
+      - id: pack-fail
+        label: "pack 断言失败"
+        note: "tarball 文件名、必需文件或开发目录排除断言失败"
+        tone: danger
+      - id: pack-tarball
+        label: "e2e 生成 tarball"
+        note: "npm pack --pack-destination <tmp> --ignore-scripts；stdout 末行为 tgz 文件名"
+        tone: info
+      - id: install
+        label: "安装到全新 DSH profile"
+        note: "临时 DSH_HOME；e2e 执行 dsh plugin --profile mailbox add file:<tarball>；README 手动执行 add @yakuzaryo/dsh-email-mailbox@0.1.0（registry）"
+        tone: info
+      - id: bundle-check
+        label: "校验 profile 记录 bundle"
+        note: "读 profiles/mailbox/package.json；dsh.profile.bundles 包含 @yakuzaryo/dsh-email-mailbox"
+        tone: info
+      - id: dump
+        label: "--dump-config 组合配置"
+        note: "dsh --profile mailbox --dump-config 输出组合配置"
+        tone: info
+      - id: dump-check
+        label: "校验 bundle 层与插件行"
+        note: "期望包含 '# == @yakuzaryo/dsh-email-mailbox'、'id: dsh-email-mailbox'、\"name: '@yakuzaryo/dsh-email-mailbox'\""
+        tone: info
+      - id: report
+        label: "写报告并清理"
+        note: "写 .task/e2e/dsh-profile-dump.txt；finally 删除临时 DSH_HOME 与 pack 目录"
+        tone: success
+      - id: command-fail
+        label: "命令或读取失败"
+        note: "npm pack、dsh plugin add、读 profile package.json 或 dsh --dump-config 抛错；finally 清理"
+        tone: danger
+      - id: bundles-fail
+        label: "profile 未记录 bundle"
+        note: "抛 'The profile did not record the bundle: ...'；finally 清理"
+        tone: danger
+      - id: dump-fail
+        label: "组合配置缺少预期"
+        note: "抛 'The composed profile is missing: ...'；finally 清理"
+        tone: danger
+    transitions:
+      - from: manifest
+        to: pack
+        event: "清单断言通过"
+        action: "进入 npm test 的 pack 内容测试"
+      - from: manifest
+        to: manifest-fail
+        event: "任一断言失败"
+        guard: "name、version、publishConfig、files、engines 或 patch 名称不符"
+      - from: pack
+        to: pack-tarball
+        event: "pack 内容断言通过"
+        action: "e2e-dsh.mjs 用 npm pack 生成可安装 tarball"
+      - from: pack
+        to: pack-fail
+        event: "pack 断言失败"
+        guard: "缺少必需文件或包含 test/scripts/.github/.task/.agents/node_modules/state-machine-evidence"
+      - from: pack-tarball
+        to: install
+        event: "tarball 生成"
+        action: "dsh plugin --profile mailbox add file:<tgz>"
+      - from: pack-tarball
+        to: command-fail
+        event: "npm pack 失败"
+      - from: install
+        to: bundle-check
+        event: "plugin add 成功"
+      - from: install
+        to: command-fail
+        event: "dsh plugin add 失败"
+        guard: "退出码非 0"
+      - from: bundle-check
+        to: dump
+        event: "bundles 包含包名"
+      - from: bundle-check
+        to: bundles-fail
+        event: "bundles 缺少包名"
+        guard: "dsh.profile.bundles 不含 @yakuzaryo/dsh-email-mailbox"
+      - from: dump
+        to: dump-check
+        event: "dump 命令成功"
+      - from: dump
+        to: command-fail
+        event: "dsh --dump-config 失败"
+      - from: dump-check
+        to: report
+        event: "三行预期均存在"
+        action: "写 .task/e2e/dsh-profile-dump.txt 并清理临时目录"
+      - from: dump-check
+        to: dump-fail
+        event: "缺少预期行"
+        guard: "bundle 层、插件行 id 或带作用域 name 缺失"
+    notes:
+      - "test/package.test.mjs 固化包清单与 npm pack 内容：name/version/publishConfig/files/engines 与 cordis.patch.yml 的 id/name。"
+      - "pack 只包含运行时文件，排除 test、scripts、.github、.task、.agents、node_modules 与 state-machine-evidence。"
+      - "scripts/e2e-dsh.mjs 用 npm pack --ignore-scripts 生成 tarball，在临时 DSH_HOME 中安装到 mailbox profile；README 的 registry 安装命令是 dsh plugin --profile mailbox add @yakuzaryo/dsh-email-mailbox@0.1.0。"
+      - "profile 的 dsh.profile.bundles 必须包含 @yakuzaryo/dsh-email-mailbox；--dump-config 必须出现 bundle 层、插件行 id 与带作用域 name。"
+      - "e2e-dsh.mjs 在 finally 删除临时 DSH_HOME 与 pack 目录；任一断言或命令失败都会抛错并以非 0 退出。"
+      - "没有账号配置也能加载插件；mail_* 工具执行时才报 ACCOUNT_NOT_CONFIGURED。"
+  - id: tool-contract
+    title: "DSH 工具契约、注册与可选 orchestrator SourceKind"
+    audience: "人类验收者"
+    summary: "scripts/e2e-dsh-tools.mjs 用已安装 DSH 的 @deepseek-ai/dsh-tools 校验 mail_send、mail_reply、mail_list、mail_read 的参数与输出 Schema、执行与 render，并检查插件注册四个工具及可选 orchestrator 的 email SourceKind 和 watcher 健康上报。"
+    direction: LR
+    initial: locate-dsh
+    states:
+      - id: locate-dsh
+        label: "定位已安装 DSH"
+        note: "findExecutable('dsh')；向上查找 @deepseek-ai/dsh 包根"
+        tone: info
+      - id: resolve
+        label: "加载 dsh-tools / cordis"
+        note: "requireFromDsh.resolve('@deepseek-ai/dsh-tools' 与 '@deepseek-ai/cordis')；import 插件 index.js"
+        tone: info
+      - id: setup-fail
+        label: "DSH 定位或加载失败"
+        note: "找不到 dsh、找不到 @deepseek-ai/dsh 包根或模块导入抛错"
+        tone: danger
+      - id: fixture
+        label: "构造配置与假 IMAP/SMTP"
+        note: "parsePluginConfig 一个 demo 账号；buildFakeMessage；createFakeImap；假 transport"
+        tone: info
+      - id: validate-tools
+        label: "逐项校验四个工具契约"
+        note: "assertObjectJsonSchema(parameters)、assertSupportedJsonSchema(output.schema)、projectToolSchema、参数/输出校验与 render 文本块"
+        tone: info
+      - id: tools-fail
+        label: "工具契约校验失败"
+        note: "Schema、参数、输出或 render 断言抛错"
+        tone: danger
+      - id: register-tools
+        label: "注册并检查四个工具"
+        note: "Context + 假 tools.register；ctx.plugin(plugin)；waitFor 4 个工具；名称排序比较"
+        tone: info
+      - id: register-fail
+        label: "工具注册数量或名称不符"
+        note: "3s 超时或工具集合不是 mail_send/mail_reply/mail_list/mail_read"
+        tone: danger
+      - id: orchestrator
+        label: "检查可选 orchestrator email SourceKind"
+        note: "ctx.plugin 假 orchestrator；waitFor kinds===1；kind 必须为 email；插件 ctx.inject(['orchestrator']) 可选"
+        tone: info
+      - id: kind-fail
+        label: "SourceKind 校验失败"
+        note: "3s 超时或 kind 不是 email"
+        tone: danger
+      - id: health
+        label: "等待 watcher 健康上报"
+        note: "waitFor health 中存在 entry=email-mailbox 且 state=paused"
+        tone: info
+      - id: health-fail
+        label: "健康上报超时"
+        note: "3s 内未收到 paused 上报时抛错"
+        tone: danger
+      - id: report
+        label: "dispose 并写 dsh-tools.txt"
+        note: "pluginFiber.dispose()；写 .task/e2e/dsh-tools.txt；输出 dsh tool contract passed"
+        tone: success
+    transitions:
+      - from: locate-dsh
+        to: resolve
+        event: "找到 dsh"
+        action: "向上解析 @deepseek-ai/dsh 包根"
+      - from: locate-dsh
+        to: setup-fail
+        event: "找不到 dsh 或包根"
+        guard: "findExecutable 或 packageRootOf 抛错"
+      - from: resolve
+        to: fixture
+        event: "模块加载完成"
+      - from: resolve
+        to: setup-fail
+        event: "resolve 或 import 失败"
+      - from: fixture
+        to: validate-tools
+        event: "夹具构造完成"
+      - from: validate-tools
+        to: register-tools
+        event: "四个工具契约通过"
+      - from: validate-tools
+        to: tools-fail
+        event: "任一校验抛错"
+        guard: "parameters/output Schema、参数、输出或 render 文本块不符"
+      - from: register-tools
+        to: orchestrator
+        event: "恰好注册 4 个工具"
+        action: "排序后与 mail_send/mail_reply/mail_list/mail_read 比较"
+      - from: register-tools
+        to: register-fail
+        event: "超时或集合不符"
+        guard: "3s 内未注册 4 个或名称不同"
+      - from: orchestrator
+        to: health
+        event: "SourceKind 为 email"
+      - from: orchestrator
+        to: kind-fail
+        event: "超时或 kind 不符"
+      - from: health
+        to: report
+        event: "收到 email-mailbox 的 paused 上报"
+      - from: health
+        to: health-fail
+        event: "3s 超时"
+    notes:
+      - "脚本从 PATH 上已安装的 DSH 解析 @deepseek-ai/dsh-tools 与 @deepseek-ai/cordis，直接用其断言校验工具 Schema。"
+      - "index.js 的 inject 只有 tools；ctx.inject(['orchestrator']) 可选，宿主有 orchestrator 时注册 email SourceKind 并启动 watcher。"
+      - "假 orchestrator context 的 configured() 为 false，watcher 上报 paused；断言健康条目 entry=email-mailbox、state=paused。"
+      - "校验断言或注册等待失败会直接抛错，脚本以非 0 退出，不写 dsh-tools.txt。"
+      - "通过后写 .task/e2e/dsh-tools.txt 并输出 dsh tool contract passed。"
