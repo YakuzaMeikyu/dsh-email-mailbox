@@ -4,7 +4,7 @@
 
 - Node.js 24.22.3+ 或 26.13.1+（与 DSH 保持一致）；本仓库在 Node 26 上验证。
 - npm；运行 DSH 集成脚本还需要 PATH 上有 `dsh` 与 `pnpm`。
-- `npm run lint` / `npm run verify` 需要 `pfk`（project-framework-kit 0.2.3+）在 PATH。
+- `npm run lint` / `npm run verify` 需要 `pfk`（`@yakuzaryo/project-framework-kit` 0.3.0+）在 PATH：`npm install -g @yakuzaryo/project-framework-kit@0.3.0`（CI 从 npm 安装同一版本）。
 
 ```bash
 npm ci

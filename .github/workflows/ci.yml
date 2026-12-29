@@ -13,9 +13,7 @@ jobs:
         with:
           node-version: '24'
       - name: Install pfk
-        run: |
-          curl -fsSL https://github.com/YakuzaMeikyu/project-framework-kit/releases/download/v0.2.3/pfk-linux-x64 -o /usr/local/bin/pfk
-          chmod +x /usr/local/bin/pfk
+        run: npm install -g @yakuzaryo/project-framework-kit@0.3.0
       - name: Install pnpm and DSH CLI
         run: npm install -g pnpm@12.18.0 @deepseek-ai/dsh@0.3.0-rc.4
       - run: npm ci

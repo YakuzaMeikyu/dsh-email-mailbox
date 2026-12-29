@@ -163,7 +163,7 @@ npm run verify -- run --feature mailbox
 ```
 
 - `npm test`：配置/解析/线程/游标/工具/插件注册单测，并用本地 hoodiecrow IMAP 与 smtp-server SMTP 配合真实 `imapflow`/`nodemailer`/`mailparser` 跑通收发、回复与只读轮询。
-- `npm run lint`：project-framework-kit 的禁止注释检查（需 `pfk` 0.2.3+ 在 PATH）。
+- `npm run lint`：project-framework-kit 的禁止注释检查（需 `pfk` 0.3.0+，可执行 `npm install -g @yakuzaryo/project-framework-kit@0.3.0`；CI 同样从 npm 安装）。
 - `verify` 的 manifest 位于 `.task/evidence/<run-id>/manifest.json`，`verdict=pass` 且 `git_sha` 必须是最终提交、工作区干净。
 - 工具契约还会用已安装 DSH 的 `@deepseek-ai/dsh-tools` 校验；`dsh plugin add` 会在全新 `DSH_HOME` 里安装 `npm pack` 生成的 tarball 并验证 bundle 安装与配置组合。
 

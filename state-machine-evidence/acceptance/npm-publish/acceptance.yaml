@@ -29,7 +29,7 @@ machines:
         tone: danger
       - id: install-tools
         label: "安装 pfk / pnpm / DSH CLI"
-        note: "curl 下载 pfk v0.2.3 到 /usr/local/bin/pfk；npm install -g pnpm@12.18.0 @deepseek-ai/dsh@0.3.0-rc.4"
+        note: "npm install -g @yakuzaryo/project-framework-kit@0.3.0；npm install -g pnpm@12.18.0 @deepseek-ai/dsh@0.3.0-rc.4"
         tone: info
       - id: npm-ci
         label: "npm ci"
@@ -93,7 +93,7 @@ machines:
       - from: install-tools
         to: failure
         event: "安装失败"
-        guard: "curl 或 npm install -g 非 0"
+        guard: "npm install -g 非 0"
       - from: npm-ci
         to: npm-test
         event: "依赖安装完成"
