@@ -1,0 +1,272 @@
+schema_version: 1
+acceptance:
+  kind: feature
+  id: pfk-framework
+  title: "以固定 devDependency 接入 project-framework-kit 0.3.0"
+machines:
+  - id: pfk-integration
+    title: "本地 PFK 接入与框架文件同步守卫"
+    audience: "人类验收者"
+    summary: "package.json 声明固定版本 devDependency 0.3.0 与 pfk npm scripts；npm ci 安装本地 pfk 后，test/framework.test.mjs 依次守卫 devDependency/scripts、本地 CLI、.agents/skills 同步与 AGENTS/PR 模板/verify.config/.gitignore 集成；漂移失败、同步后重跑通过。"
+    direction: LR
+    initial: declared
+    states:
+      - id: declared
+        label: "package.json 声明固定 PFK"
+        note: "devDependencies['@yakuzaryo/project-framework-kit'] = '0.3.0'；scripts.lint/state-machine/verify 指向本地 pfk"
+        tone: info
+      - id: install
+        label: "npm ci 安装本地 PFK 0.3.0"
+        note: "node_modules/@yakuzaryo/project-framework-kit（lockfile 固定 0.3.0）；提供 dist/cli.js、.agents/skills、templates"
+        tone: neutral
+      - id: install-failed
+        label: "安装失败 / 本地 PFK 缺失"
+        note: "npm ci 非 0 或包目录不存在；framework.test 读取已安装包抛 ENOENT，npm test 非 0"
+        tone: danger
+      - id: guard-deps
+        label: "守卫① devDependency 与 scripts"
+        note: "test 1：pinned 为 x.y.z；三个 scripts 等于 pfk 命令；已安装 package.json version 等于 pinned"
+        tone: info
+      - id: guard-cli
+        label: "守卫② 本地 pfk CLI"
+        note: "test 2：execFileSync(node, [dist/cli.js, version, --json])；product=project-framework-kit 且 version 等于 pinned"
+        tone: info
+      - id: guard-skills
+        label: "守卫③ .agents/skills 同步"
+        note: "test 3：安装包 skills 排序等于 no-comment-lint、state-machine-evidence、ui-evidence、verify；逐个 SKILL.md 文本全等"
+        tone: info
+      - id: guard-repo
+        label: "守卫④ 仓库框架文件集成"
+        note: "test 4：AGENTS 6 个标记；PR 模板全等；verify.config schemaVersion=1、mailbox 检查名唯一且含 npm test/lint、有 artifacts；.gitignore 4 个模式"
+        tone: info
+      - id: drift
+        label: "漂移失败（npm test 非 0）"
+        note: "任一 assert 抛错，node --test 以非 0 退出；不会自动修复"
+        tone: danger
+      - id: synced
+        label: "按已安装 pfk 同步"
+        note: "人工复制 .agents/skills/*/SKILL.md 与 PR 模板、恢复 .gitignore 模式、修正 package.json scripts/版本"
+        tone: warning
+      - id: accepted
+        label: "守卫通过"
+        note: "framework.test.mjs 4 个 test 通过，npm test 继续执行其余测试"
+        tone: success
+    transitions:
+      - from: declared
+        to: install
+        event: "npm ci 安装依赖"
+        guard: "package.json 已声明固定 devDependency"
+        action: "安装 pfk 0.3.0 及其依赖（dagre、resvg、gifenc、x11、yaml、zod 等）"
+      - from: install
+        to: install-failed
+        event: "安装失败"
+        guard: "npm ci 非 0 或包目录缺失"
+        action: "npm test 中 framework.test 读包失败（ENOENT 或非 JSON）"
+      - from: install-failed
+        to: install
+        event: "重试安装"
+        action: "再次 npm ci 安装固定版本"
+      - from: install
+        to: guard-deps
+        event: "启动 npm test"
+        guard: "本地 pfk 已安装"
+        action: "node --test test/framework.test.mjs 依次执行 4 个守卫 test"
+      - from: guard-deps
+        to: guard-cli
+        event: "固定版本与脚本匹配"
+        guard: "pinned 为 x.y.z 且 scripts 为 pfk 命令且已安装版本等于 pinned"
+        action: "进入本地 CLI 守卫"
+      - from: guard-deps
+        to: drift
+        event: "manifest 漂移"
+        guard: "版本非固定、scripts 被改、已安装版本不一致或包缺失"
+        action: "assert 失败，npm test 非 0"
+      - from: guard-cli
+        to: guard-skills
+        event: "本地 CLI 版本匹配"
+        guard: "exit 0 且 product=project-framework-kit、version 等于 pinned"
+        action: "进入 skills 同步守卫"
+      - from: guard-cli
+        to: drift
+        event: "CLI 失败或不匹配"
+        guard: "子进程非 0 或 JSON 字段不符"
+        action: "assert 失败，npm test 非 0"
+      - from: guard-skills
+        to: guard-repo
+        event: "skills 一致"
+        guard: "目录名集合为 4 个框架 skill 且每个 SKILL.md 文本全等"
+        action: "进入仓库文件集成守卫"
+      - from: guard-skills
+        to: drift
+        event: "skills 漂移"
+        guard: "名称集合不同、缺失或任一 SKILL.md 文本不同"
+        action: "assert 失败，npm test 非 0"
+      - from: guard-repo
+        to: accepted
+        event: "仓库框架文件齐全"
+        guard: "AGENTS 标记、PR 模板、verify.config 字段与 .gitignore 模式全部满足"
+        action: "framework.test 全部通过"
+      - from: guard-repo
+        to: drift
+        event: "集成文件漂移"
+        guard: "任一标记、模板、配置字段或忽略模式缺失或不匹配"
+        action: "assert 失败，npm test 非 0"
+      - from: drift
+        to: synced
+        event: "按已安装 pfk 同步"
+        action: "复制内置 skill/PR 模板、修正 package.json 与 .gitignore"
+      - from: synced
+        to: guard-deps
+        event: "重跑 npm test"
+        action: "重新执行 framework.test 守卫"
+    notes:
+      - "依据 package.json、test/framework.test.mjs、.agents/skills/、AGENTS.md、verify.config.json、.gitignore、.github/PULL_REQUEST_TEMPLATE.md 与已安装 node_modules/@yakuzaryo/project-framework-kit 0.3.0。"
+      - "本次改动把 pfk 从全局或 Release 安装改为固定 devDependency 0.3.0，npm scripts 直接调用本地 pfk；docs/development.md、README.md、AGENTS.md 已同步说明无需全局安装。"
+      - "test/framework.test.mjs 的 4 个 test 分别守卫：固定 devDependency 与 scripts；本地 dist/cli.js version --json；.agents/skills 与安装包内置 skill 逐字节一致；AGENTS/PR 模板/verify.config/.gitignore 集成。"
+      - "CI 仍以 npm install -g @yakuzaryo/project-framework-kit@0.3.0 安装同版本；test/workflows.test.mjs 约束 ci.yml 与 publish.yml 从 npm 安装固定版本且不得再用 Release 下载。"
+      - "守卫失败由 node:test 断言抛出、npm test 非 0；没有自动同步，需按已安装 pfk 修复漂移后重跑（synced 回到 guard-deps）。"
+      - "本图只覆盖框架接入与文件同步守卫，不覆盖 mailbox 收发、发布工作流或 e2e 脚本。"
+  - id: verify-gate
+    title: "pfk verify 运行与完成门槛"
+    audience: "人类验收者"
+    summary: "pfk verify run 先执行 doctor（Node、git、配置、no-comment lint、工作区），通过后按 verify.config.json 顺序执行 mailbox 的 4 个 check，再校验声明 artifacts，最后写 manifest；verdict 为 pass/fail/inconclusive，完成门槛要求 pass manifest 的 git_sha 等于最终提交且工作区干净。"
+    direction: LR
+    initial: ready
+    states:
+      - id: ready
+        label: "准备运行 verify"
+        note: "verify.config.json 的 mailbox 有可判定 finishCondition；改动已提交"
+        tone: info
+      - id: doctor
+        label: "doctor 预检"
+        note: "Node>=20.12、git 可用、git 顶层目录、verify.config 合法、no-comment lint、工作区干净"
+        tone: info
+      - id: checks
+        label: "按顺序执行 feature checks"
+        note: "mailbox：npm test、npm run lint、node scripts/e2e-dsh-tools.mjs、node scripts/e2e-dsh.mjs；超时默认 300s"
+        tone: info
+      - id: artifacts
+        label: "校验声明的 artifacts"
+        note: "collectDeclaredArtifacts：.task/e2e/dsh-tools.txt 与 .task/e2e/dsh-profile-dump.txt"
+        tone: info
+      - id: artifacts-missing
+        label: "声明 artifact 缺失（exit 1）"
+        note: "追加 artifacts check fail；error='缺少声明的 artifact'；进入 finally 写 fail manifest"
+        tone: danger
+      - id: manifest
+        label: "写入 manifest / latest / decisions"
+        note: "finally：.task/evidence/<run-id>/manifest.json、.task/verify/latest.json、.task/decisions.tsv"
+        tone: info
+      - id: pass
+        label: "verdict=pass（exit 0）"
+        note: "全部 checks 与 artifacts 通过；manifest 记录 git_sha 与 artifacts"
+        tone: success
+      - id: fail
+        label: "verdict=fail（exit 1）"
+        note: "check 非 0/超时或 artifact 缺失；停止后续 check"
+        tone: danger
+      - id: inconclusive
+        label: "verdict=inconclusive（exit 2）"
+        note: "doctor 未通过，未执行 feature checks"
+        tone: danger
+      - id: gate
+        label: "完成门槛核对"
+        note: "verdict=pass 且 manifest.git_sha 等于 git rev-parse HEAD 且 git status --porcelain 为空"
+        tone: info
+      - id: stale
+        label: "过旧或脏工作区（不得报完成）"
+        note: "提交或修改后 git_sha 不等于最终提交，或工作区不干净；重新 run"
+        tone: warning
+      - id: accepted
+        label: "完成并附证据"
+        note: "回复附 latest.json 指向的 manifest、命令与关键 check"
+        tone: success
+    transitions:
+      - from: ready
+        to: doctor
+        event: "npm run verify -- run --feature mailbox"
+        action: "先执行 runDoctor2"
+      - from: doctor
+        to: checks
+        event: "doctor 通过"
+        guard: "6 项 doctor check 全部 pass"
+        action: "按 verify.config.json 顺序 executeCheck"
+      - from: doctor
+        to: manifest
+        event: "doctor 未通过"
+        guard: "Node、git、顶层目录、配置、lint、工作区任一 check fail"
+        action: "不执行 feature check；exitCode=2，error 记录 doctor 未通过"
+      - from: checks
+        to: artifacts
+        event: "全部 check 通过"
+        guard: "每项 code 为 0 且未超时"
+        action: "记录 check 日志；继续校验声明 artifacts"
+      - from: checks
+        to: manifest
+        event: "check 失败或超时"
+        guard: "code 非 0 或 timedOut（超时记为 124）"
+        action: "停止后续 check；exitCode=1，error 记录检查失败项"
+      - from: artifacts
+        to: artifacts-missing
+        event: "声明文件缺失"
+        guard: "任一声明路径不存在或越界"
+        action: "追加 artifacts check fail；exitCode=1"
+      - from: artifacts
+        to: manifest
+        event: "声明文件齐全"
+        guard: "missing 为空"
+        action: "记录 artifacts 的 path/sha256/bytes；exitCode=0"
+      - from: artifacts-missing
+        to: manifest
+        event: "写入失败证据"
+        action: "error 记录缺少的 artifact；exitCode=1"
+      - from: manifest
+        to: pass
+        event: "exitCode=0"
+        guard: "无错误"
+        action: "verdict=pass；写 manifest 并更新 latest.json、decisions.tsv"
+      - from: manifest
+        to: fail
+        event: "exitCode=1"
+        guard: "check 或 artifact 失败"
+        action: "verdict=fail；写 manifest 并更新 latest.json、decisions.tsv"
+      - from: manifest
+        to: inconclusive
+        event: "exitCode=2"
+        guard: "doctor 未通过"
+        action: "verdict=inconclusive；写 manifest 并更新 latest.json、decisions.tsv"
+      - from: pass
+        to: gate
+        event: "声明完成前核对"
+        guard: "latest.json 指向该 pass manifest"
+        action: "比较 manifest.git_sha 与 HEAD，检查工作区干净"
+      - from: gate
+        to: accepted
+        event: "门槛满足"
+        guard: "verdict=pass 且 git_sha 等于 HEAD 且工作区干净"
+        action: "回复附 manifest 路径、命令与关键 check"
+      - from: gate
+        to: stale
+        event: "过旧或脏"
+        guard: "git_sha 不等于 HEAD 或工作区不干净"
+        action: "不得报完成"
+      - from: stale
+        to: ready
+        event: "重跑"
+        action: "提交最终代码后重新 run，生成新 run_id 与 manifest"
+      - from: fail
+        to: ready
+        event: "修复后重跑"
+        action: "修失败项并提交后重新 run"
+      - from: inconclusive
+        to: ready
+        event: "修复后重跑"
+        guard: "修复环境、lint 或工作区后重试"
+        action: "重新 run，生成新 run_id"
+    notes:
+      - "依据 .agents/skills/verify/SKILL.md、verify.config.json、AGENTS.md、docs/development.md 与已安装 pfk 0.3.0 的 dist/cli.js verify doctor/run 实现；npm run verify 通过本地 devDependency 调用 pfk。"
+      - "doctor 检查 Node>=20.12、git 可用、当前目录是 git 顶层、verify.config.json 合法、no-comment lint 无注释、git status --porcelain 为空；任一失败 exit 2、verdict=inconclusive 且不执行 feature checks。"
+      - "mailbox checks 依次为 npm test（含新增 test/framework.test.mjs）、npm run lint、node scripts/e2e-dsh-tools.mjs、node scripts/e2e-dsh.mjs；任一非 0 或超时即停止并 exit 1。"
+      - "声明 artifacts 为 .task/e2e/dsh-tools.txt 与 .task/e2e/dsh-profile-dump.txt，缺失判 fail；manifest 的 artifacts 记录 path、sha256、bytes，每个 check 输出存入 checks/ 目录。"
+      - "manifest 在 finally 总是写出：schema_version、run_id、git_sha（doctor 时 git rev-parse HEAD）、feature、command、finish_condition、started_at/ended_at、exit_code、verdict、checks、artifacts。"
+      - "完成门槛：pass manifest 的 git_sha 必须等于最终提交且工作区干净；提交或修改后旧 manifest 失效，必须重新 run；回复附 latest.json 指向的 manifest、命令与关键 check。"

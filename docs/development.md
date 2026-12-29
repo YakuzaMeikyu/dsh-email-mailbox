@@ -4,7 +4,7 @@
 
 - Node.js 24.22.3+ 或 26.13.1+（与 DSH 保持一致）；本仓库在 Node 26 上验证。
 - npm；运行 DSH 集成脚本还需要 PATH 上有 `dsh` 与 `pnpm`。
-- `npm run lint` / `npm run verify` 需要 `pfk`（`@yakuzaryo/project-framework-kit` 0.3.0+）在 PATH：`npm install -g @yakuzaryo/project-framework-kit@0.3.0`（CI 从 npm 安装同一版本）。
+- `@yakuzaryo/project-framework-kit` 以固定版本 devDependency 接入，`npm ci` 后 `npm run lint` / `npm run verify` / `npm run state-machine` 直接使用本地 `pfk`（0.3.0），无需全局安装；CI 另以 `npm install -g @yakuzaryo/project-framework-kit@0.3.0` 安装同一版本。
 
 ```bash
 npm ci
@@ -20,12 +20,13 @@ npm run lint
 - `test/tools.test.mjs`：`apply` 注册工具与可选 orchestrator 注入、四个工具的参数校验与输出、只读列表/读取、回复线程头、`allowedRecipients` 外发白名单、bundle 清单。
 - `test/mailbox.test.mjs`：用 `hoodiecrow-imap` 启动本地 IMAP、用 `smtp-server` 启动本地 SMTP，驱动真实 `imapflow`/`nodemailer`/`mailparser` 完成发送、列表、读取、回复、Source 轮询与 Channel 回信，并断言未修改 `\Seen` 标志。
 - `test/package.test.mjs`：包名、`publishConfig`、bundle 清单与 `npm pack` 内容（只打包运行时文件，不打包测试、脚本与开发证据）。
+- `test/framework.test.mjs`：PFK 框架接入守卫——固定版本 devDependency 与 npm scripts、本地 `pfk` 可执行、`.agents/skills` 与已安装 `pfk` 内置 skill 一致、`AGENTS.md` / PR 模板 / `verify.config.json` / `.gitignore` 的框架规则与证据忽略规则。
 
 测试不读取真实邮箱凭据，也不访问外网。
 
 ## 验证框架
 
-本仓库用 project-framework-kit（`pfk`）管理验证清单：
+本仓库用 project-framework-kit（`pfk`，固定 devDependency 版本 0.3.0）管理验证清单、禁止注释 lint、状态机证据与内置 skills；改动涉及 UI 时按其 `ui-evidence` skill 使用 `pfk evidence` 真实窗口采集 Before/After 证据。
 
 ```bash
 npm run verify -- doctor
