@@ -25,4 +25,8 @@
 
 ## PR 附件链接
 
-PR 附件链接：待主 agent 上传后补充。
+- PR #6：https://github.com/YakuzaMeikyu/dsh-email-mailbox/pull/6
+- `pfk-integration.png`：https://github.com/user-attachments/assets/cba263dc-a7e3-4cc8-82b6-840a3edb936a
+- `pfk-integration.svg`：https://github.com/user-attachments/assets/2ab1b6f9-f076-4342-88c3-f0cb4e4ad215
+- `verify-gate.png`：https://github.com/user-attachments/assets/9878ece2-df49-432e-96ce-a7c468149b84
+- `verify-gate.svg`：https://github.com/user-attachments/assets/9ee4be0e-5335-4317-9e14-6c0b26b85b29
