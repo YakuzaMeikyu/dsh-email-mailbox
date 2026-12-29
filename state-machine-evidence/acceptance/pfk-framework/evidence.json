@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.3.0",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "feature",
+    "id": "pfk-framework",
+    "title": "以固定 devDependency 接入 project-framework-kit 0.3.0"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 13947,
+    "sha256": "8ae031d11b0a8320ce556c6b2e17d28d27a9cc31500ef144103ee19f464f6b44"
+  },
+  "machines": [
+    {
+      "id": "pfk-integration",
+      "title": "本地 PFK 接入与框架文件同步守卫",
+      "initial": "declared",
+      "direction": "LR",
+      "terminal_states": [
+        "accepted"
+      ],
+      "state_count": 10,
+      "transition_count": 14,
+      "svg": {
+        "file": "pfk-integration.svg",
+        "bytes": 27145,
+        "sha256": "13de9ca6732d41f9dab65c26495017895df1efc49e6e6efa222cf983f3d7b011",
+        "width": 2118,
+        "height": 1584
+      },
+      "png": {
+        "file": "pfk-integration.png",
+        "bytes": 924189,
+        "sha256": "df941a1ec1e79de8c397010a21b308fa4fcd488d3b8b7c7cdd2417ba7558015c",
+        "width": 4236,
+        "height": 3168
+      },
+      "audience": "人类验收者",
+      "summary": "package.json 声明固定版本 devDependency 0.3.0 与 pfk npm scripts；npm ci 安装本地 pfk 后，test/framework.test.mjs 依次守卫 devDependency/scripts、本地 CLI、.agents/skills 同步与 AGENTS/PR 模板/verify.config/.gitignore 集成；漂移失败、同步后重跑通过。"
+    },
+    {
+      "id": "verify-gate",
+      "title": "pfk verify 运行与完成门槛",
+      "initial": "ready",
+      "direction": "LR",
+      "terminal_states": [
+        "accepted"
+      ],
+      "state_count": 12,
+      "transition_count": 17,
+      "svg": {
+        "file": "verify-gate.svg",
+        "bytes": 30193,
+        "sha256": "63b53aa83d1222f1549602e5cd14f191cd2a374e62b7f9204f935a31f22a158c",
+        "width": 4675,
+        "height": 1263
+      },
+      "png": {
+        "file": "verify-gate.png",
+        "bytes": 1272695,
+        "sha256": "335aad34335f1b5c48761a5dd83029f3f019fc25572f1e894ac64adc3ff338c3",
+        "width": 9350,
+        "height": 2526
+      },
+      "audience": "人类验收者",
+      "summary": "pfk verify run 先执行 doctor（Node、git、配置、no-comment lint、工作区），通过后按 verify.config.json 顺序执行 mailbox 的 4 个 check，再校验声明 artifacts，最后写 manifest；verdict 为 pass/fail/inconclusive，完成门槛要求 pass manifest 的 git_sha 等于最终提交且工作区干净。"
+    }
+  ]
+}
