@@ -3,8 +3,8 @@
 - 验收 id：`npm-publish`
 - kind：`pr`
 - 场景：把 `dsh-email-mailbox` 发布为 npm 包 `@yakuzaryo/dsh-email-mailbox`：GitHub Actions 在 `v*` tag 上校验 tag 与 `package.json` 版本一致，串行执行 `npm ci`、测试、lint、工具契约与 DSH profile 安装检查，再按 registry 同版本是否已存在决定 `npm publish --access public --provenance` 或幂等跳过；同时校验作用域包名、`publishConfig`、bundle 清单、`npm pack` 文件集合、全新 DSH profile 的 tarball/registry 安装与 `--dump-config` 组合结果，以及四个工具的注册与可选 orchestrator `email` SourceKind。CI 与发布工作流从 npm 安装 `@yakuzaryo/project-framework-kit@0.3.0` 提供 `pfk`（不再从 GitHub Release 下载二进制），并安装 `@deepseek-ai/dsh@latest`（不固定 DSH 版本）；`test/package.test.mjs` 断言两个工作流只安装 `@latest`，`test/workflows.test.mjs` 断言 pfk 从 npm 固定版本安装且 `npm run lint` 位于安装之后。
-- 基线提交：`29be1d1`
-- 改动提交：`d7301b6`（两个工作流安装 `@deepseek-ai/dsh@latest`、`test/package.test.mjs` 断言与文档）及证据刷新提交 `5d4981c` / 链接回填提交
+- 基线提交：`b344827`
+- 改动提交：`38502ef`（两个工作流安装 `@deepseek-ai/dsh@latest`、`test/package.test.mjs` 断言与文档）及证据刷新提交 `9f9ce72` / 链接回填提交 `6cfb3e0`
 - 定义文件：`acceptance.yaml`
 - 证据记录：`evidence.json`
 
