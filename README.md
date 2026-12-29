@@ -1,8 +1,8 @@
 # dsh-email-mailbox
 
-把电子邮箱接成 DSH 的信箱插件：既可以装进干净的 DSH profile 当工具用，也可以被 `dsh-superagent` 当作 `email` Source/Channel 调用。它和 `dsh-superagent-wechat` 一样是独立插件包，代码与文档都在本公开仓库维护。
+把电子邮箱接成 DSH 的信箱插件：既可以装进干净的 DSH profile 当工具用，也可以被 `dsh-superagent` 当作 `email` Source/Channel 调用。它和 `dsh-superagent-wechat` 一样是独立插件包，发布为 npm 包 `@yakuzaryo/dsh-email-mailbox`，代码与文档都在本公开仓库维护。
 
-- 纯 JavaScript ESM，无构建步骤；从 git 安装后直接加载（不需要 `prepare` 或构建许可）。
+- 纯 JavaScript ESM，无构建步骤；从 npm 或 git 安装后直接加载（不需要 `prepare` 或构建许可）。
 - 依赖真实邮件库：`imapflow`（IMAP）、`nodemailer`（SMTP）、`mailparser`（MIME 解析）。
 - 独立 DSH：注册 `mail_send`、`mail_reply`、`mail_list`、`mail_read` 四个模型工具。
 - `dsh-superagent`：当宿主提供 `orchestrator` 服务时，注册 `email` SourceKind 与 Channel：IMAP 只读轮询进 Trigger/Thread，SMTP 回信走 Outbox。
@@ -13,22 +13,23 @@
 
 ```bash
 dsh --profile mailbox --from-default-profile web
-dsh plugin --profile mailbox add github:YakuzaMeikyu/dsh-email-mailbox#<commit-sha>
+dsh plugin --profile mailbox add @yakuzaryo/dsh-email-mailbox@0.1.0
 dsh --profile mailbox
 ```
 
-也可以直接从本地 checkout 安装：
+也可以安装 git 分支或本地 checkout：
 
 ```bash
+dsh plugin --profile mailbox add github:YakuzaMeikyu/dsh-email-mailbox#<commit-sha>
 dsh plugin --profile mailbox add /path/to/dsh-email-mailbox
 ```
 
-安装后 profile 的 `dsh.profile.bundles` 会包含 `dsh-email-mailbox`，本包的 bundle patch 会自动插入插件行。没有配置账号也能加载，只是四个工具执行时会提示先配置账号。
+安装后 profile 的 `dsh.profile.bundles` 会包含 `@yakuzaryo/dsh-email-mailbox`，本包的 bundle patch 会自动插入插件行。没有配置账号也能加载，只是四个工具执行时会提示先配置账号。
 
 ### 在 dsh-superagent 中
 
 ```bash
-dsh plugin --profile superagent add github:YakuzaMeikyu/dsh-email-mailbox#<commit-sha>
+dsh plugin --profile superagent add @yakuzaryo/dsh-email-mailbox@0.1.0
 ```
 
 `dsh-superagent` 的 profile 里已有 `orchestrator` 服务，因此同一个插件会自动注册 `email` SourceKind。安装方式与 `dsh-superagent-wechat` 一样，只是本仓库自身带 `dsh.bundle`，由 `dsh plugin add` 负责把插件行加入 profile。
@@ -164,9 +165,18 @@ npm run verify -- run --feature mailbox
 - `npm test`：配置/解析/线程/游标/工具/插件注册单测，并用本地 hoodiecrow IMAP 与 smtp-server SMTP 配合真实 `imapflow`/`nodemailer`/`mailparser` 跑通收发、回复与只读轮询。
 - `npm run lint`：project-framework-kit 的禁止注释检查（需 `pfk` 0.2.3+ 在 PATH）。
 - `verify` 的 manifest 位于 `.task/evidence/<run-id>/manifest.json`，`verdict=pass` 且 `git_sha` 必须是最终提交、工作区干净。
-- 工具契约还会用已安装 DSH 的 `@deepseek-ai/dsh-tools` 校验；`dsh plugin add` 会在全新 `DSH_HOME` 里验证 bundle 安装与配置组合。
+- 工具契约还会用已安装 DSH 的 `@deepseek-ai/dsh-tools` 校验；`dsh plugin add` 会在全新 `DSH_HOME` 里安装 `npm pack` 生成的 tarball 并验证 bundle 安装与配置组合。
 
 开发细节见 [docs/development.md](docs/development.md)。
+
+## 发布
+
+npm 包名为 `@yakuzaryo/dsh-email-mailbox`，发布到 `https://registry.npmjs.org`。推送 `v<version>` tag 会触发 `.github/workflows/publish.yml`，校验 tag 与 `package.json` 版本一致后运行测试、lint 与 DSH 安装检查，再执行 `npm publish --access public --provenance`（已存在同版本则跳过；CI 需要 npm Trusted Publishing 或 `NPM_TOKEN` secret）。本地发布可在已登录 npm 的环境执行：
+
+```bash
+npm run verify -- run --feature mailbox
+npm publish --access public --registry=https://registry.npmjs.org
+```
 
 ## 剩余限制
 
@@ -175,4 +185,3 @@ npm run verify -- run --feature mailbox
 - 不支持附件、图片、HTML 渲染与附件下载；纯 HTML 邮件降级成纯文本。
 - 仓库内自动化测试未连接真实 QQ/163 账号；真实邮箱的授权码登录、163 的 IMAP ID、限频与垃圾邮件判定需要人工用低敏专用邮箱验收。
 - `dsh-superagent` 的自动化测试使用假 orchestrator 与真实 Cordis/DSH 工具契约做验证，没有在 CI 中拉起真实的 `dsh-superagent` 控制面；上线前应在一个 profile 中实装并完成一次真实邮箱联调。
-- 尚未发布到 npm registry；支持 `github:` 安装与本地 tarball。

@@ -1,5 +1,5 @@
 {
-  "name": "dsh-email-mailbox",
+  "name": "@yakuzaryo/dsh-email-mailbox",
   "version": "0.1.0",
   "description": "Email mailbox tools and a dsh-superagent Email Source/Channel for DSH",
   "license": "MIT",
@@ -18,6 +18,10 @@
     "README.md",
     "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/YakuzaMeikyu/dsh-email-mailbox.git"
@@ -45,7 +49,7 @@
     "dsh": ">=0.3.0-rc.4 <0.5.0-0"
   },
   "scripts": {
-    "test": "node --test test/config.test.mjs test/message.test.mjs test/source.test.mjs test/tools.test.mjs test/mailbox.test.mjs",
+    "test": "node --test test/config.test.mjs test/message.test.mjs test/source.test.mjs test/tools.test.mjs test/mailbox.test.mjs test/package.test.mjs",
     "lint": "pfk lint",
     "state-machine": "pfk state-machine",
     "verify": "pfk verify"

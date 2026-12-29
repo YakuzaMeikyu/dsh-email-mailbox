@@ -1,3 +1,3 @@
 - insert:
     - id: dsh-email-mailbox
-      name: dsh-email-mailbox
+      name: '@yakuzaryo/dsh-email-mailbox'

@@ -3,7 +3,7 @@
   "features": {
     "mailbox": {
       "description": "邮箱信箱 DSH 插件：独立 DSH 工具、真实 IMAP/SMTP 收发与 dsh-superagent Email Source/Channel",
-      "finishCondition": "在全新 DSH profile 中安装 dsh-email-mailbox 后，bundle 层被组合并注册 mail_send、mail_reply、mail_list、mail_read 四个符合 DSH 工具契约的工具；本地 hoodiecrow IMAP 与 smtp-server SMTP 配合真实 imapflow/nodemailer/mailparser 跑通发送、只读列表读取、线程回复、UID 轮询进 Trigger 与 Channel 回信且不修改 \\Seen；最终 manifest 的 git_sha 等于当前提交且工作区干净。",
+      "finishCondition": "把 @yakuzaryo/dsh-email-mailbox 打成 npm tarball 并在全新 DSH profile 中安装后，bundle 层被组合并注册 mail_send、mail_reply、mail_list、mail_read 四个符合 DSH 工具契约的工具；本地 hoodiecrow IMAP 与 smtp-server SMTP 配合真实 imapflow/nodemailer/mailparser 跑通发送、只读列表读取、线程回复、UID 轮询进 Trigger 与 Channel 回信且不修改 \\Seen；最终 manifest 的 git_sha 等于当前提交且工作区干净。",
       "checks": [
         {
           "name": "tests: 单元测试与本地 IMAP/SMTP 端到端",
@@ -21,7 +21,7 @@
           "timeoutSeconds": 120
         },
         {
-          "name": "dsh-profile: 全新 profile 安装 bundle 并组合配置",
+          "name": "dsh-profile: 全新 profile 安装 npm tarball 并组合配置",
           "run": "node scripts/e2e-dsh.mjs",
           "timeoutSeconds": 300
         }

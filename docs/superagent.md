@@ -12,8 +12,10 @@
 1. 在 Superagent 使用的 profile 中安装本包：
 
    ```bash
-   dsh plugin --profile superagent add github:YakuzaMeikyu/dsh-email-mailbox#<commit-sha>
+   dsh plugin --profile superagent add @yakuzaryo/dsh-email-mailbox@0.1.0
    ```
+
+   也可以改用 `github:YakuzaMeikyu/dsh-email-mailbox#<commit-sha>` 或本地 checkout 安装。
 
 2. 在同一 profile 的 `cordis.patch.yml` 配置账号：
 
