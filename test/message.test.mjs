@@ -69,6 +69,17 @@ test('thread mapping supports channel, topic and conversation modes', () => {
   assert.equal(threadIdFor({ mode: 'conversation', accountId: 'a', folder: 'INBOX', message: { ...message, references: ['<older@example.com>', '<root@example.com>'] } }), threadIdFor({ mode: 'conversation', accountId: 'a', folder: 'INBOX', message: { messageId: '<older@example.com>' } }));
 });
 
+test('automated, list and bounce headers are detected', async () => {
+  const make = (extra) => ['From: alice@example.com', 'To: bot@example.com', 'Subject: Auto', 'Message-ID: <auto@example.com>', ...extra, '', 'Body'].join('\r\n');
+  assert.equal((await parseRawMessage(Buffer.from(make(['Auto-Submitted: auto-replied'])), { maxBodyBytes: 1024 })).automatedReason, 'auto-submitted');
+  assert.equal((await parseRawMessage(Buffer.from(make(['Precedence: bulk'])), { maxBodyBytes: 1024 })).automatedReason, 'precedence:bulk');
+  assert.equal((await parseRawMessage(Buffer.from(make(['X-Autoreply: yes'])), { maxBodyBytes: 1024 })).automatedReason, 'auto-reply');
+  assert.equal((await parseRawMessage(Buffer.from(make(['List-Id: <list.example.com>'])), { maxBodyBytes: 1024 })).automatedReason, 'mailing-list');
+  assert.equal((await parseRawMessage(Buffer.from(make(['X-Failed-Recipients: alice@example.com'])), { maxBodyBytes: 1024 })).automatedReason, 'bounce');
+  assert.equal((await parseRawMessage(Buffer.from(make(['Content-Type: multipart/report; report-type=delivery-status; boundary=abc'])), { maxBodyBytes: 1024 })).automatedReason, 'delivery-report');
+  assert.equal((await parseRawMessage(Buffer.from(make(['Auto-Submitted: no'])), { maxBodyBytes: 1024 })).automatedReason, '');
+});
+
 test('raw mime parsing prefers text, falls back to html and reads tags', async () => {
   const textRaw = [
     'From: Alice <Alice@Example.com>',

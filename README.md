@@ -110,6 +110,7 @@ QQ、163、126、Foxmail、Gmail 的默认 IMAP/SMTP 主机按地址域名自动
 | `maxFetchPerPoll` | 20 | 每轮每个文件夹最多处理的邮件数 |
 | `maxBodyBytes` | 262144 | 进入 Trigger 的正文字节上限 |
 | `maxInboundMessageBytes` | 5242880 | 单封邮件原始大小上限 |
+| `backfillExisting` | `false` | 首次启用或 UIDVALIDITY 变化时是否把邮箱里已有的历史邮件也纳入 Trigger；默认关闭，从当前最新 UID 之后开始 |
 
 线程映射：
 
@@ -135,15 +136,17 @@ References: <root@163.com> <parent@163.com>
 
 - 路由标签可来自主题里的 `[sa:<topic>]` 与 `[sa-to:<agentId>]`，也可来自 `X-SA-Topic` 与 `X-SA-To` 邮件头。
 - Trigger id 由 Message-ID 的 SHA-256 确定；没有 Message-ID 时由账号/文件夹/UIDVALIDITY/UID 生成。UID 游标与已见 Message-ID 存在 Source 的 state 中，读取成功 `receive` 后才推进；`receive` 失败时从失败邮件重试。
-- UIDVALIDITY 变化时重置 UID 游标并按 Message-ID 去重，不会重复开单。
+- 首次启用或 UIDVALIDITY 变化且 `backfillExisting` 为 false 时，先把游标初始化到当前最新 UID，历史邮件不会被回灌成工单；只有之后到达的邮件会被处理。需要回灌历史时显式打开 `backfillExisting`，此时按 Message-ID 去重。
+- `Auto-Submitted`（值不是 `no`）、`Precedence: bulk/list/junk/auto_reply`、`X-Autoreply`/`X-Autorespond`、`List-*`、`X-Failed-Recipients` 与 `multipart/report` 退信会被跳过，避免自动回复/退信循环。
 - 本实例自己发出的邮件（`From` 是账号地址）以及带自身 `X-SA-Agent` 头的邮件会被跳过。
 - 引用历史（`>` 行、签名分隔线、`Original Message`/`On ... wrote:` 等）会被裁剪后再进入 Trigger。
-- 回信由 `channel.send` 经 SMTP 发出：`To` 是原发件人，主题加 `Re:` 保留标签，`In-Reply-To`/`References` 维持会话，Message-ID 由 OutboundMessage id 确定性生成，供 Outbox 重试去重。550–554 类永久失败返回 `gone`，认证/网络错误抛出以便重试。
+- 回信由 `channel.send` 经 SMTP 发出：`To` 是原发件人，主题加 `Re:` 保留标签，`In-Reply-To`/`References` 维持会话，Message-ID 由 OutboundMessage id 确定性生成，供 Outbox 重试去重。除认证类（530/534/535/538）外的 5xx 永久失败返回 `gone`，认证与网络错误抛出以便重试。
 
 ## 安全边界
 
 - 邮件内容一律按不可信输入处理；只取纯文本，HTML 降级为文本，附件忽略，不渲染、不执行。
 - 收件必须在 `fromAllowlist` 中；新工作还需 Superagent Policy 的 `allowed` 或 admission 规则授权。
+- **From 不是身份认证**：本插件不验证 SPF/DKIM/DMARC，也不验证 `Authentication-Results`；白名单与 Policy 的 `allowed` 只是路由和授权名单，伪造的发件人地址仍可能冒充名单内的人。请使用仅受控账号可发信的专用邮箱、依赖邮箱服务商/网关的发件人认证，且不要用这个通道承载高敏授权或密钥。
 - 配置非空 `allowedRecipients` 后，模型工具 `mail_send` / `mail_reply` 只能发往名单内地址；Superagent 的 Channel 回信仍只回复已进入 Source 的白名单发件人，不受该工具名单影响。
 - 多机共用邮箱时每台机器各自维护游标，只用 `BODY.PEEK` 只读读取，不依赖 `\Seen`、移动或删除协同。
 - 插件日志与健康信息不打印正文和凭据；配置里只放凭据引用。
@@ -171,4 +174,5 @@ npm run verify -- run --feature mailbox
 - 每个 Superagent 控制面只有一个 `email` Source 实例；多邮箱/多订阅通过在 Source 配置里切换账号与文件夹、或多台 Superagent 实例实现。
 - 不支持附件、图片、HTML 渲染与附件下载；纯 HTML 邮件降级成纯文本。
 - 仓库内自动化测试未连接真实 QQ/163 账号；真实邮箱的授权码登录、163 的 IMAP ID、限频与垃圾邮件判定需要人工用低敏专用邮箱验收。
+- `dsh-superagent` 的自动化测试使用假 orchestrator 与真实 Cordis/DSH 工具契约做验证，没有在 CI 中拉起真实的 `dsh-superagent` 控制面；上线前应在一个 profile 中实装并完成一次真实邮箱联调。
 - 尚未发布到 npm registry；支持 `github:` 安装与本地 tarball。

@@ -38,6 +38,7 @@ Source 默认 `enabled: true`，但 `fromAllowlist` 为空时会暂停并显示�
 - `allowed` 里的发件地址发来的直达邮件可以作为新工作候选。
 - `botAllowlist` 里的发件人进入 Trigger 时 `human: false`；这类邮件默认只能唤醒已订阅该 Thread 的工单；只有同时列在 Policy 的 `bots` 里才可能产生推断候选（沿用 Superagent 的 `machineGate`）。
 - 非白名单发件人的邮件不会进入 Source，也不会推进其他实例的状态。
+- `fromAllowlist` 与 Policy 的 `allowed` 不是身份认证：插件不验证 SPF/DKIM/DMARC 或 `Authentication-Results`，伪造 From 可以冒充白名单发件人。请使用受控的专用邮箱与邮箱服务商/网关的发件人认证。
 - 邮件正文与主题标签都是不可信外部数据；标签只决定 Thread 与收件匹配，不授予权限。
 
 ## Thread 与订阅
@@ -51,9 +52,10 @@ Source 默认 `enabled: true`，但 `fromAllowlist` 为空时会暂停并显示�
 
 - 收件：读取 `folders` 中 UID 大于本地游标的邮件，先取信封与 `X-SA-*` 头过滤，再对通过的邮件取完整原文；提取只读态与命令见 `lib/source.js`。
 - 游标：`email.cursor.<folder>` 保存 `uidValidity` 与 `lastUid`；`email.seen` 保存最近 200 个 Message-ID 哈希。`receive` 成功后才推进游标。
-- 自己发出的邮件按 `From` 等于账号地址、或 `X-SA-Agent` 等于本实例 `agentId` 跳过。
+- 首次启用或 UIDVALIDITY 变化时，`backfillExisting` 默认 false：游标直接初始化到当前最新 UID，已有历史邮件不生成 Trigger；设为 true 才回灌并按 Message-ID 去重。
+- 自己发出的邮件按 `From` 等于账号地址、或 `X-SA-Agent` 等于本实例 `agentId` 跳过；`Auto-Submitted`（非 no）、`Precedence: bulk/list/junk/auto_reply`、自动回复头、`List-*` 与退信/`multipart/report` 也会跳过。
 - 回信：`channel.send` 使用 `OutboundMessage.channel.address` 中的账号、收件人、主题、`In-Reply-To`、`References`、`topic`、`agentId`，Message-ID 为 `email-message` id 的哈希，重试时稳定。
-- 永久 SMTP 拒收（550–554，非认证错误）返回 `gone`；认证/连接/超时等错误抛出，由 Outbox 按既有退避重试。
+- 永久 SMTP 拒收（除认证类 530/534/535/538 外的 5xx）返回 `gone`；认证/连接/超时等错误抛出，由 Outbox 按既有退避重试。
 
 ## 与微信插件的结构对照
 

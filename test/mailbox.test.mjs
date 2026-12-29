@@ -141,7 +141,8 @@ test('real IMAP polling ingests mail and the channel reply goes out through SMTP
     fromAllowlist: [{ address: 'alice@example.com' }],
     agentId: 'agent-a',
     threadMode: 'topic',
-    maxFetchPerPoll: 10
+    maxFetchPerPoll: 10,
+    backfillExisting: true
   });
   const source = createFakeSource(sourceConfig);
   const account = pluginConfig.accounts[0];
@@ -211,7 +212,8 @@ test('real IMAP envelope header fetch routes X-SA-To and X-SA-Topic without subj
     fromAllowlist: [{ address: 'alice@example.com' }],
     agentId: 'agent-a',
     threadMode: 'topic',
-    maxFetchPerPoll: 10
+    maxFetchPerPoll: 10,
+    backfillExisting: true
   });
   const source = createFakeSource(sourceConfig);
   const account = pluginConfig.accounts[0];

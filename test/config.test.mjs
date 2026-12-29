@@ -83,6 +83,9 @@ test('source config normalizes rows and defaults', () => {
   assert.equal(config.tagPrefix, 'sa');
   assert.equal(config.maxFetchPerPoll, 20);
   assert.equal(config.maxInboundMessageBytes, 5242880);
+  assert.equal(config.backfillExisting, false);
+  assert.equal(parseSourceConfig({ backfillExisting: true }).backfillExisting, true);
+  assert.throws(() => parseSourceConfig({ backfillExisting: 'yes' }), /true or false/);
   assert.throws(() => parseSourceConfig({ threadMode: 'invalid' }), /threadMode/);
   assert.throws(() => parseSourceConfig({ polls: 1 }), /./);
   assert.throws(() => parseSourceConfig({ pollSeconds: 5 }), /between 10/);
@@ -115,4 +118,5 @@ test('source fields reference configured accounts', () => {
   const accountField = fields.find((field) => field.key === 'account');
   assert.deepEqual(accountField.options.map((option) => option.value), ['', 'qq']);
   assert.ok(fields.find((field) => field.key === 'threadMode').options.some((option) => option.value === 'channel'));
+  assert.equal(fields.find((field) => field.key === 'backfillExisting').type, 'switch');
 });
