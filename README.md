@@ -33,7 +33,9 @@ dsh plugin --profile superagent add github:YakuzaMeikyu/dsh-email-mailbox#<commi
 
 `dsh-superagent` 的 profile 里已有 `orchestrator` 服务，因此同一个插件会自动注册 `email` SourceKind。安装方式与 `dsh-superagent-wechat` 一样，只是本仓库自身带 `dsh.bundle`，由 `dsh plugin add` 负责把插件行加入 profile。
 
-然后在这个 profile 的 `cordis.patch.yml` 中给插件行配置邮箱账号：
+## 配置账号
+
+两个使用方式都在 profile 根目录的 `cordis.patch.yml` 里给插件行配置邮箱账号（独立 DSH 与 Superagent 相同）：
 
 ```yaml
 - id: dsh-email-mailbox
@@ -45,7 +47,7 @@ dsh plugin --profile superagent add github:YakuzaMeikyu/dsh-email-mailbox#<commi
     defaultAccount: mesh
 ```
 
-打开 Superagent 设置面板的 Sources 卡片，选择账号、邮箱文件夹、收件地址或代理标签、发件人白名单与线程映射，并在 Policy 里填入允许发起工作的人；面板与字段说明见 [docs/superagent.md](docs/superagent.md)。
+独立 DSH 配置好账号后即可直接使用 `mail_*` 工具。Superagent 还需要在设置面板的 Sources 卡片选择账号、文件夹、收件地址或代理标签、发件人白名单与线程映射，并在 Policy 里填入允许发起工作的人；详见 [docs/superagent.md](docs/superagent.md)。
 
 ## 账号与凭据
 
@@ -130,7 +132,7 @@ References: <root@163.com> <parent@163.com>
 其余为纯文本内容
 ```
 
-- 主题标签解析 topic 与目标 agent；也可用 `X-SA-Topic`、`X-SA-To` 头，主题缺失时自动下载并解析。
+- 路由标签可来自主题里的 `[sa:<topic>]` 与 `[sa-to:<agentId>]`，也可来自 `X-SA-Topic` 与 `X-SA-To` 邮件头。
 - Trigger id 由 Message-ID 的 SHA-256 确定；没有 Message-ID 时由账号/文件夹/UIDVALIDITY/UID 生成。UID 游标与已见 Message-ID 存在 Source 的 state 中，读取成功 `receive` 后才推进；`receive` 失败时从失败邮件重试。
 - UIDVALIDITY 变化时重置 UID 游标并按 Message-ID 去重，不会重复开单。
 - 本实例自己发出的邮件（`From` 是账号地址）以及带自身 `X-SA-Agent` 头的邮件会被跳过。

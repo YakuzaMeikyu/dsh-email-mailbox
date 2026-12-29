@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parsePluginConfig } from '../lib/config.js';
 import { createMailTools } from '../lib/tools.js';
+import { buildFakeMessage, createFakeImap, rawMail } from '../test/helpers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -50,20 +51,48 @@ const config = parsePluginConfig({
     passwordEnv: 'DSH_EMAIL_MAILBOX_PASSWORD'
   }]
 });
-const tools = createMailTools(config);
-const samples = {
-  mail_send: { to: 'alice@example.com', subject: 'Hello', body: 'Body' },
-  mail_reply: { uid: 1, body: 'Reply' },
-  mail_list: { limit: 5 },
-  mail_read: { uid: 1 }
+const raw = rawMail({
+  from: 'Alice <alice@example.com>',
+  to: 'bot@example.com',
+  subject: 'Contract check',
+  messageId: '<contract@example.com>',
+  body: 'Contract body'
+});
+const message = await buildFakeMessage(1, raw);
+const imap = createFakeImap({ mailboxes: { INBOX: { uidValidity: 1, messages: [message] } } });
+const transport = {
+  async sendMail(mail) {
+    return { messageId: mail.messageId, accepted: [String(mail.to)], rejected: [], response: '250 ok' };
+  },
+  close() {}
+};
+const tools = createMailTools(config, {
+  env: { DSH_EMAIL_MAILBOX_PASSWORD: 'contract-test-password' },
+  createImap: () => imap,
+  createTransport: () => transport
+});
+const exec = { signal: new AbortController().signal };
+const invocations = {
+  mail_send: { arguments: { to: 'alice@example.com', subject: 'Hello', body: 'Body' } },
+  mail_reply: { arguments: { uid: 1, body: 'Reply' } },
+  mail_list: { arguments: { limit: 5 } },
+  mail_read: { arguments: { uid: 1 } }
 };
 const lines = [];
 for (const tool of tools) {
   dshTools.assertObjectJsonSchema(tool.parameters, `${tool.name}.parameters`);
   dshTools.assertSupportedJsonSchema(tool.output.schema);
   dshTools.projectToolSchema(tool, false);
-  const violations = dshTools.validateJsonSchemaValue(tool.parameters, samples[tool.name]);
-  if (violations.length) throw new Error(`${tool.name} sample arguments are invalid: ${violations.join('; ')}`);
+  const args = invocations[tool.name].arguments;
+  const argViolations = dshTools.validateJsonSchemaValue(tool.parameters, args);
+  if (argViolations.length) throw new Error(`${tool.name} arguments are invalid: ${argViolations.join('; ')}`);
+  const value = await tool.execute(args, exec);
+  const outputViolations = dshTools.validateJsonSchemaValue(tool.output.schema, value);
+  if (outputViolations.length) throw new Error(`${tool.name} output is invalid: ${outputViolations.join('; ')}`);
+  const rendered = tool.output.render(args, value);
+  if (!Array.isArray(rendered) || rendered.length === 0 || rendered.some((block) => block.type !== 'text' || typeof block.text !== 'string')) {
+    throw new Error(`${tool.name} render did not return text content blocks`);
+  }
   lines.push(`${tool.name}: ok`);
 }
 mkdirSync(path.join(root, '.task', 'e2e'), { recursive: true });
