@@ -25,4 +25,9 @@
 
 ## PR 附件链接
 
-PR #2 发布后更新。
+- PR #1（初版，已合并）：https://github.com/YakuzaMeikyu/dsh-email-mailbox/pull/1
+- PR #2（审查修复与状态机更新）：https://github.com/YakuzaMeikyu/dsh-email-mailbox/pull/2
+- `imap-polling.png`：https://github.com/user-attachments/assets/752c8c64-9423-4342-9a30-fecbaadeeed7
+- `imap-polling.svg`：https://github.com/user-attachments/assets/747814e6-ec34-403e-9e3f-91c1cb1ccea7
+- `channel-reply.png`：https://github.com/user-attachments/assets/71a264fd-467b-4c65-b863-be646b299b9c
+- `channel-reply.svg`：https://github.com/user-attachments/assets/dd9d0572-8025-40dd-b919-80d93dc92e14
