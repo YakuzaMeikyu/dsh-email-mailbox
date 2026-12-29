@@ -19,7 +19,7 @@ npm run lint
 - `test/source.test.mjs`：Trigger 构造、过滤、机器人标记、自动化/退信跳过、首次启用历史跳过与显式回灌、线程模式、UID 游标与 UIDVALIDITY、receive 失败重试、批量上限、abort、watcher 健康、Channel 回信与失败分类、SourceKind 契约。
 - `test/tools.test.mjs`：`apply` 注册工具与可选 orchestrator 注入、四个工具的参数校验与输出、只读列表/读取、回复线程头、`allowedRecipients` 外发白名单、bundle 清单。
 - `test/mailbox.test.mjs`：用 `hoodiecrow-imap` 启动本地 IMAP、用 `smtp-server` 启动本地 SMTP，驱动真实 `imapflow`/`nodemailer`/`mailparser` 完成发送、列表、读取、回复、Source 轮询与 Channel 回信，并断言未修改 `\Seen` 标志。
-- `test/package.test.mjs`：包名、`publishConfig`、bundle 清单与 `npm pack` 内容（只打包运行时文件，不打包测试、脚本与开发证据）。
+- `test/package.test.mjs`：包名、`publishConfig`、bundle 清单、`npm pack` 内容（只打包运行时文件，不打包测试、脚本与开发证据）与工作流安装的 DSH 版本。
 - `test/framework.test.mjs`：PFK 框架接入守卫——固定版本 devDependency 与 npm scripts、本地 `pfk` 可执行、`.agents/skills` 与已安装 `pfk` 内置 skill 一致、`AGENTS.md` / PR 模板 / `verify.config.json` / `.gitignore` 的框架规则与证据忽略规则。
 
 测试不读取真实邮箱凭据，也不访问外网。
@@ -46,6 +46,7 @@ npm run verify -- latest
 ## 发布
 
 - npm 包名 `@yakuzaryo/dsh-email-mailbox`，`publishConfig` 固定 `https://registry.npmjs.org` 与 `access: public`。
+- GitHub Actions 的 `ci.yml` 与 `publish.yml` 安装 `@deepseek-ai/dsh@latest`，跟随 DSH 主版本升级，不固定 DSH 版本。
 - `.github/workflows/publish.yml` 在推送 `v<version>` tag 时校验 tag 与 `package.json` 版本一致，运行 `npm test`、`npm run lint`、`node scripts/e2e-dsh-tools.mjs`、`node scripts/e2e-dsh.mjs`，然后发布尚未发布的版本；需要 npm Trusted Publishing 或 `NPM_TOKEN` secret。
 - 本地发布：先 `npm run verify -- run --feature mailbox`，再在已登录 npm 的环境执行 `npm publish --access public --registry=https://registry.npmjs.org`；发布后用全新 `DSH_HOME` 执行 `dsh plugin --profile mailbox add @yakuzaryo/dsh-email-mailbox@<version>` 并 `--dump-config` 验证 registry 安装。
 

@@ -64,3 +64,11 @@ test('npm pack contains the runtime bundle and excludes repository development f
     assert.equal([...files].some((file) => file.startsWith(prefix)), false, '不应打包开发目录: ' + prefix);
   }
 });
+
+test('GitHub Actions workflows install the latest DSH release instead of a pinned version', async () => {
+  for (const workflowName of ['ci.yml', 'publish.yml']) {
+    const workflow = await readFile(path.join(root, '.github', 'workflows', workflowName), 'utf8');
+    const dshSpecs = [...workflow.matchAll(/@deepseek-ai\/dsh@([^\s]+)/g)].map((match) => match[1]);
+    assert.deepEqual(dshSpecs, ['latest'], workflowName + ' 应安装 @deepseek-ai/dsh@latest');
+  }
+});
