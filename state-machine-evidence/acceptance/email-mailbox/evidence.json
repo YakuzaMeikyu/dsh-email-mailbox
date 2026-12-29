@@ -12,8 +12,8 @@
   },
   "source": {
     "file": "acceptance.yaml",
-    "bytes": 17805,
-    "sha256": "8ec12421fa55ebd7b138c5f8de5d0044cdeafc87d177606582378e69b1016a4a"
+    "bytes": 18433,
+    "sha256": "de854dad34cbb141970a88f707e4e7298ffc6bb7b40871d499171a92d626dea6"
   },
   "machines": [
     {
@@ -27,20 +27,20 @@
         "fatal"
       ],
       "state_count": 15,
-      "transition_count": 39,
+      "transition_count": 40,
       "svg": {
         "file": "imap-polling.svg",
-        "bytes": 53286,
-        "sha256": "1c53038284cb85b42815f6d740e18f4e0b5df3c33df2eda22af357616d07d69a",
+        "bytes": 55828,
+        "sha256": "8c81e92329117535109d830adbed955146931fe755b54d2451f2a89bb649447e",
         "width": 2630,
-        "height": 3405
+        "height": 3516
       },
       "png": {
         "file": "imap-polling.png",
-        "bytes": 2002860,
-        "sha256": "f8d360e72c3799020da27ef07978a7d00ed95b8ab0ea4afa3bac758e9fe70ec3",
+        "bytes": 2097075,
+        "sha256": "ebd92689bd960a4a596804349c50c1a9c7d16c4ad66433f21dbc2e9302177083",
         "width": 5260,
-        "height": 6810
+        "height": 7032
       },
       "audience": "人类验收者",
       "summary": "lib/source.js watchEmailSource/pollSourceOnce：每轮读取 Source 配置，连接 IMAP、按文件夹游标过滤解析并投递 Trigger，成功或失败后暂停等待下一轮。"
@@ -59,17 +59,17 @@
       "transition_count": 13,
       "svg": {
         "file": "channel-reply.svg",
-        "bytes": 24047,
-        "sha256": "b1c21c189da4399f78d6a71e486163706c21987c97fa9f64592e01f6b3b86c82",
+        "bytes": 24397,
+        "sha256": "931dba9b71d72bfb81a5c9be08c2d403e86563cd4dca52932c3f16d97a690721",
         "width": 3668,
-        "height": 1400
+        "height": 1445
       },
       "png": {
         "file": "channel-reply.png",
-        "bytes": 835843,
-        "sha256": "e60ad80bc37c36caff99b9880f2b805fcb26e593dbc376324b991755bacc4c95",
+        "bytes": 850256,
+        "sha256": "6ba351f9c2cdca8a67e6e04d624d98911853397106d7cda91cc081301255ff09",
         "width": 7336,
-        "height": 2800
+        "height": 2890
       },
       "audience": "人类验收者",
       "summary": "sendEmailReply 与 channel.send 对账号、收件人、凭据和 SMTP 结果的真实分支。"

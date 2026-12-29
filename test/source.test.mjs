@@ -117,6 +117,39 @@ test('channel and conversation thread modes map deterministically', async () => 
   assert.equal(second.source.triggers[0].threads[0].id, second.source.triggers[1].threads[0].id);
 });
 
+test('first poll skips existing history unless backfillExisting is enabled', async () => {
+  const env = await setup([
+    { uid: 1, raw: mail({ messageId: '<old1@example.com>' }) },
+    { uid: 2, raw: mail({ messageId: '<old2@example.com>' }) }
+  ], { config: { backfillExisting: false } });
+  const first = await pollSourceOnce({ source: env.source, config: env.config, account: env.account, password, deps: env.deps });
+  assert.deepEqual(first, { ingested: 0, skipped: 0 });
+  assert.equal(env.source.triggers.length, 0);
+  assert.deepEqual(env.source.stateMap.get('email.cursor.INBOX'), { uidValidity: 7, lastUid: 2 });
+  env.state.mailboxes.INBOX.messages.push(await buildFakeMessage(3, mail({ messageId: '<new3@example.com>', body: 'Fresh mail' })));
+  const second = await pollSourceOnce({ source: env.source, config: env.config, account: env.account, password, deps: env.deps });
+  assert.deepEqual(second, { ingested: 1, skipped: 0 });
+  assert.equal(env.source.triggers[0].meta.messageId, '<new3@example.com>');
+  assert.equal(env.source.triggers[0].text, 'Fresh mail');
+
+  const backfill = await setup([{ uid: 1, raw: mail({ messageId: '<back1@example.com>' }) }], { config: { backfillExisting: true } });
+  const result = await pollSourceOnce({ source: backfill.source, config: backfill.config, account: backfill.account, password, deps: backfill.deps });
+  assert.equal(result.ingested, 1);
+});
+
+test('automated replies, mailing lists and bounces are skipped while the cursor advances', async () => {
+  const env = await setup([
+    { uid: 1, raw: mail({ messageId: '<auto1@example.com>', extraHeaders: ['Auto-Submitted: auto-replied'] }) },
+    { uid: 2, raw: mail({ messageId: '<auto2@example.com>', extraHeaders: ['Precedence: list'] }) },
+    { uid: 3, raw: mail({ messageId: '<normal3@example.com>', body: 'Real mail' }) }
+  ]);
+  const result = await pollSourceOnce({ source: env.source, config: env.config, account: env.account, password, deps: env.deps });
+  assert.deepEqual(result, { ingested: 1, skipped: 2 });
+  assert.equal(env.source.triggers.length, 1);
+  assert.equal(env.source.triggers[0].meta.messageId, '<normal3@example.com>');
+  assert.equal(env.source.stateMap.get('email.cursor.INBOX').lastUid, 3);
+});
+
 test('duplicate message ids survive uidvalidity changes and seen entries are bounded', async () => {
   const env = await setup([{ uid: 1, raw: mail() }]);
   await pollSourceOnce({ source: env.source, config: env.config, account: env.account, password, deps: env.deps });
@@ -314,6 +347,34 @@ test('channel reply returns gone for permanent failures and throws for transient
   };
   const permanentKind = createEmailKind(pluginConfig, permanent);
   assert.equal(await permanentKind.channel.send({}, message), 'gone');
+  for (const code of [501, 503, 554]) {
+    const other = {
+      env: { TEST_MAIL_PASSWORD: password },
+      createTransport: () => ({
+        async sendMail() {
+          const error = new Error(`${code} rejected`);
+          error.responseCode = code;
+          throw error;
+        },
+        close() {}
+      })
+    };
+    assert.equal(await createEmailKind(pluginConfig, other).channel.send({}, message), 'gone');
+  }
+  for (const code of [530, 534, 535, 538]) {
+    const auth = {
+      env: { TEST_MAIL_PASSWORD: password },
+      createTransport: () => ({
+        async sendMail() {
+          const error = new Error(`${code} auth problem`);
+          error.responseCode = code;
+          throw error;
+        },
+        close() {}
+      })
+    };
+    await assert.rejects(() => createEmailKind(pluginConfig, auth).channel.send({}, message), new RegExp(String(code)));
+  }
   const transient = {
     env: { TEST_MAIL_PASSWORD: password },
     createTransport: () => ({
@@ -348,6 +409,7 @@ test('email kind exposes superagent source contract elements', () => {
   const parsed = kind.schema.parse({ account: 'demo' });
   assert.equal(parsed.pollSeconds, 30);
   assert.deepEqual(parsed.folders, [{ folder: 'INBOX' }]);
+  assert.equal(parsed.backfillExisting, false);
   assert.equal(kind.schema.safeParse({ pollSeconds: 1 }).success, false);
   const policy = kind.policy.schema.parse({ allowed: [{ id: 'alice@example.com' }] });
   assert.deepEqual(policy.allowed, [{ id: 'alice@example.com' }]);

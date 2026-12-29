@@ -141,7 +141,8 @@ test('real IMAP polling ingests mail and the channel reply goes out through SMTP
     fromAllowlist: [{ address: 'alice@example.com' }],
     agentId: 'agent-a',
     threadMode: 'topic',
-    maxFetchPerPoll: 10
+    maxFetchPerPoll: 10,
+    backfillExisting: true
   });
   const source = createFakeSource(sourceConfig);
   const account = pluginConfig.accounts[0];
@@ -211,7 +212,8 @@ test('real IMAP envelope header fetch routes X-SA-To and X-SA-Topic without subj
     fromAllowlist: [{ address: 'alice@example.com' }],
     agentId: 'agent-a',
     threadMode: 'topic',
-    maxFetchPerPoll: 10
+    maxFetchPerPoll: 10,
+    backfillExisting: true
   });
   const source = createFakeSource(sourceConfig);
   const account = pluginConfig.accounts[0];
@@ -222,4 +224,46 @@ test('real IMAP envelope header fetch routes X-SA-To and X-SA-Topic without subj
   assert.equal(source.triggers[0].meta.agentId, 'agent-a');
   assert.equal(source.triggers[0].meta.topic, 'headertopic');
   assert.equal(source.triggers[0].meta.from, 'alice@example.com');
+});
+
+test('real IMAP first poll skips existing history and later polls ingest new mail', async (t) => {
+  const existing = rawMail({
+    from: 'Alice <alice@example.com>',
+    to: 'agent@example.com',
+    subject: '[sa:mesh] Old',
+    messageId: '<history-1@example.com>',
+    body: 'Old history'
+  });
+  const servers = await startMailServers(t, [existing]);
+  const pluginConfig = configFor(servers);
+  const sourceConfig = parseSourceConfig({
+    account: 'demo',
+    folders: [{ folder: 'INBOX' }],
+    recipients: [],
+    fromAllowlist: [{ address: 'alice@example.com' }],
+    agentId: 'agent-a',
+    threadMode: 'topic',
+    maxFetchPerPoll: 10
+  });
+  const source = createFakeSource(sourceConfig);
+  const account = pluginConfig.accounts[0];
+  const first = await pollSourceOnce({ source, config: sourceConfig, account, password: PASSWORD });
+  assert.deepEqual(first, { ingested: 0, skipped: 0 });
+  assert.equal(source.triggers.length, 0);
+  assert.deepEqual(source.stateMap.get('email.cursor.INBOX'), { uidValidity: 1, lastUid: 1 });
+
+  const fresh = rawMail({
+    from: 'Alice <alice@example.com>',
+    to: 'agent@example.com',
+    subject: '[sa:mesh] [sa-to:agent-a] New',
+    messageId: '<fresh-2@example.com>',
+    body: 'Fresh mail'
+  });
+  servers.imap.appendMessage('INBOX', [], false, fresh);
+  const second = await pollSourceOnce({ source, config: sourceConfig, account, password: PASSWORD });
+  assert.deepEqual(second, { ingested: 1, skipped: 0 });
+  assert.equal(source.triggers.length, 1);
+  assert.equal(source.triggers[0].meta.messageId, '<fresh-2@example.com>');
+  assert.equal(source.triggers[0].text, 'Fresh mail');
+  assert.deepEqual(source.stateMap.get('email.cursor.INBOX'), { uidValidity: 1, lastUid: 2 });
 });

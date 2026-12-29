@@ -41,11 +41,11 @@ machines:
         tone: info
       - id: folder-scan
         label: "锁文件夹 / 读游标 / 搜索"
-        note: "只读锁；UIDVALIDITY 校验；搜索 lastUid+1:*"
+        note: "只读锁；游标/UIDVALIDITY；默认跳过既有历史；搜索 lastUid+1:*"
         tone: info
       - id: filtering
         label: "过滤信封 / 解析原文"
-        note: "prefilter；体积校验；fetchOne；parseRawMessage；逐条推进游标"
+        note: "prefilter；体积校验；fetchOne；parseRawMessage；automatedReason；逐条推进游标"
         tone: info
       - id: triggered
         label: "生成 Trigger"
@@ -159,9 +159,9 @@ machines:
         action: "break；不增加 failures；finally 移除 abort 监听并 closeImap"
       - from: folder-scan
         to: folder-scan
-        event: "UIDVALIDITY 变化 / 游标缺失"
-        guard: "stored.uidValidity != mailbox.uidValidity 或 lastUid 非有限值"
-        action: "重置 email.cursor.<folder> 为 { uidValidity, lastUid: 0 }；从 UID 1 搜索"
+        event: "游标缺失 / UIDVALIDITY 变化"
+        guard: "stored 无效或 uidValidity 不同；按 config.backfillExisting 分支"
+        action: "false：lastUid=await newestUid(client)（优先 uidNext-1，否则 search all 最大）、写游标并跳过历史；true：lastUid=0 回灌；随后搜 lastUid+1:*"
       - from: folder-scan
         to: folder-scan
         event: "无新 UID"
@@ -202,6 +202,11 @@ machines:
         event: "取不到原文"
         guard: "fetchOne 返回空或不含 source"
         action: "不增加 skipped；游标推进到该 UID；处理下一条"
+      - from: filtering
+        to: filtering
+        event: "自动化/退信邮件"
+        guard: "已通过 prefilter 且 parsed.automatedReason 非空（自动回复、Precedence 列表/群发、退信、投递报告）"
+        action: "triggerForMessage 返回 undefined；skipped+1；游标推进到该 UID"
       - from: filtering
         to: triggered
         event: "生成 Trigger"
@@ -270,8 +275,8 @@ machines:
     notes:
       - "依据 lib/source.js 的 watchEmailSource/pollSourceOnce 与 index.js；健康项固定为 email-mailbox，report 自身异常被 try/catch 吞掉。"
       - "每轮开头重新 source.config('email')；读取抛错 report('error') 后等 5s，Source off、白名单为空、账号缺失/未知 report('paused') 后等 5s；部署检查未通过只 report('paused') 并结束 watcher。"
-      - "每个文件夹只读锁后读取 mailbox.uidValidity 与 email.cursor.<folder>；UIDVALIDITY 变化或游标缺失重置为 { uidValidity, lastUid: 0 }，只取 UID > lastUid、按升序且最多 maxFetchPerPoll 条。"
-      - "每条消息处理完（包括被过滤/跳过、取不到原文）游标推进到该 UID；source.receive 抛错时 advance=false，游标停在该 UID 之前，本轮剩余邮件不再处理；email.seen 只保留最近 200 个键，receive 成功后才 rememberSeen。"
+      - "每个文件夹只读锁后读取 uidValidity 与 email.cursor.<folder>；游标缺失/UIDVALIDITY 变化时，backfillExisting=false 用 newestUid（uidNext-1，否则 search all 最大）初始化 lastUid 并写游标、历史不回灌；true 才从 0 回灌；随后只搜 UID > lastUid，升序取最多 maxFetchPerPoll 条。"
+      - "每条消息处理后游标推进到该 UID；parsed.automatedReason 非空（Auto-Submitted、Precedence、X-Autoreply、List-*、X-Failed-Recipients、multipart/report）跳过并计 skipped；source.receive 抛错时游标停在该 UID 前；email.seen 最近 200 键，receive 成功后才 rememberSeen。"
       - "resolvePassword、连接、锁、search、fetch、fetchOne、receive 等抛错计入 failures；成功后清零；连续 failures >= 2 才 report('error')；退避为 min(60s, 2s * 2^min(failures,5))。"
       - "成功 report('ready') 后暂停 pollSeconds；pollSourceOnce 入口与每封邮件前检查 signal.aborted 抛 AbortError，连接后 abort 关闭 IMAP，catch 中 signal.aborted 时 break 不计 failures；成功轮询后仍会 report('ready') 再退出；启动期未捕获异常由 index.js 上报 error。"
   - id: channel-reply
@@ -376,17 +381,17 @@ machines:
       - from: smtp
         to: gone
         event: "SMTP 永久失败 / 无人接收"
-        guard: "accepted 为空 或 isPermanentSmtpFailure(error)（responseCode 或 response 首行 550-554）"
+        guard: "accepted 为空 或 isPermanentSmtpFailure(error)（responseCode/response 首行 5xx，除 530/534/535/538）"
         action: "return 'gone'"
       - from: smtp
         to: retry
         event: "临时/认证失败"
-        guard: "EAUTH / ETIMEDOUT / ECONNECTION / 530 / 534 / 535 等非永久错误"
+        guard: "EAUTH / ETIMEDOUT / ECONNECTION / ESOCKET 或 530 / 534 / 535 / 538 认证错误"
         action: "close transport；抛出异常，由 Outbox 重试"
     notes:
       - "依据 lib/source.js sendEmailReply/createEmailKind.channel.send、lib/mailbox.js sendMail/isPermanentSmtpFailure 与 lib/config.js selectAccount/resolvePassword。"
       - "账号按 address.account 回退 defaultAccount 选择：ACCOUNT_NOT_FOUND 返回 gone；ACCOUNT_NOT_CONFIGURED 或账号 id 格式错误抛出；收件人 normalizeEmail 后未通过 isEmailAddress 直接 gone，且不解析密码、不连接 SMTP。"
       - "密码由 resolvePassword 注入（passwordEnv 或受限 passwordFile）；缺失 ACCOUNT_PASSWORD_MISSING 抛出。正文按 UTF-8 字节对照 maxOutboundBytes；主题与 X-SA-* 头必须单行；Message-ID = outboundMessageId(account, message.id)，重试稳定。"
       - "sendMail 成功但 accepted 为空返回 gone；否则返回 sent；transport 在 finally 中 close。"
-      - "isPermanentSmtpFailure：responseCode 550-554 或 response 以 5xx 开头且数值 550-554 为永久；EAUTH/ETIMEDOUT/ECONNECTION 与 530/534/535 等认证错误恒非永久。永久错误在 channel.send 内转 gone，其余抛给 Outbox 退避重试。"
+      - "isPermanentSmtpFailure：responseCode 或 response 首行 5xx 除 530/534/535/538 外都是永久失败；EAUTH/ETIMEDOUT/ECONNECTION/ESOCKET 与 530/534/535/538 恒非永久。永久错误在 channel.send 内转 gone，其余抛给 Outbox 退避重试。"
       - "channel.allowed 是宿主预检（to 为合法邮箱且 account 存在于插件 accounts）；link 返回空 URL；channel.send 的 catch 对 sendEmailReply 抛出的任意错误调用 isPermanentSmtpFailure，为真转 gone，否则抛出；本图一次调用中的 retry 终止于抛出，重试发生在外层 Outbox。"

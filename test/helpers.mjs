@@ -52,7 +52,8 @@ export function createFakeImap(state) {
     },
     async getMailboxLock(folder, options) {
       const mailbox = this.getMailbox(folder);
-      this.mailbox = { uidValidity: BigInt(mailbox.uidValidity), exists: mailbox.messages.length };
+      const highest = mailbox.messages.reduce((max, message) => Math.max(max, Number(message.uid) || 0), 0);
+      this.mailbox = { uidValidity: BigInt(mailbox.uidValidity), exists: mailbox.messages.length, uidNext: highest + 1 };
       this.locks.push({ folder, options });
       return {
         release: () => {
@@ -143,6 +144,7 @@ export function simpleConfig(overrides = {}) {
     maxFetchPerPoll: 20,
     maxBodyBytes: 262144,
     maxInboundMessageBytes: 5242880,
+    backfillExisting: true,
     ...overrides
   };
 }
