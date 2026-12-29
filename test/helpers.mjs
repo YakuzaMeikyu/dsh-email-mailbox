@@ -43,7 +43,9 @@ export function createFakeImap(state) {
     async logout() {
       this.logouts += 1;
     },
-    close() {},
+    close() {
+      this.closes = (this.closes ?? 0) + 1;
+    },
     getMailbox(folder) {
       if (!state.mailboxes[folder]) throw new Error(`No such mailbox: ${folder}`);
       return state.mailboxes[folder];

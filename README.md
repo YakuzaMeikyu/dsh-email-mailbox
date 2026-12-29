@@ -79,6 +79,7 @@ QQ、163、126、Foxmail、Gmail 的默认 IMAP/SMTP 主机按地址域名自动
 | `defaultAccount` | 第一个账号 | 工具未传 `account` 时使用 |
 | `maxBodyBytes` | 262144 | 工具读取/触发正文的字节上限（1024–1048576） |
 | `maxOutboundBytes` | 1048576 | 外发正文的字节上限（1024–10485760） |
+| `allowedRecipients` | `[]` | 可选收件地址白名单；非空时 `mail_send` 与 `mail_reply` 只能发给名单内地址（数组元素可为地址字符串或 `{ address }`） |
 
 ## 独立 DSH 工具
 
@@ -143,6 +144,7 @@ References: <root@163.com> <parent@163.com>
 
 - 邮件内容一律按不可信输入处理；只取纯文本，HTML 降级为文本，附件忽略，不渲染、不执行。
 - 收件必须在 `fromAllowlist` 中；新工作还需 Superagent Policy 的 `allowed` 或 admission 规则授权。
+- 配置非空 `allowedRecipients` 后，模型工具 `mail_send` / `mail_reply` 只能发往名单内地址；Superagent 的 Channel 回信仍只回复已进入 Source 的白名单发件人，不受该工具名单影响。
 - 多机共用邮箱时每台机器各自维护游标，只用 `BODY.PEEK` 只读读取，不依赖 `\Seen`、移动或删除协同。
 - 插件日志与健康信息不打印正文和凭据；配置里只放凭据引用。
 - 幂等语义是至少一次投递、按 Message-ID 去重；邮件延迟、服务商限流与垃圾邮件判定仍需真实账号评估。

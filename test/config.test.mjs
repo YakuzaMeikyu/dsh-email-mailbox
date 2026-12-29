@@ -34,6 +34,10 @@ test('plugin config infers common provider hosts and defaults', () => {
   assert.equal(custom.smtpSecure, false);
   assert.equal(config.maxBodyBytes, 262144);
   assert.equal(config.maxOutboundBytes, 1048576);
+  assert.deepEqual(config.allowedRecipients, []);
+  const limited = parsePluginConfig({ accounts: [{ id: 'qq', address: 'agent@qq.com' }], allowedRecipients: ['Alice@Example.com', { address: 'bob@example.com' }, { address: 'alice@example.com' }] });
+  assert.deepEqual(limited.allowedRecipients, [{ address: 'alice@example.com' }, { address: 'bob@example.com' }]);
+  assert.throws(() => parsePluginConfig({ accounts: [], allowedRecipients: ['not-an-email'] }), /email address/);
 });
 
 test('plugin config rejects invalid account data', () => {

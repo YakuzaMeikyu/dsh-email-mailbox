@@ -150,6 +150,20 @@ test('mail_send validates and sends through an injected transport', async () => 
   await assert.rejects(() => send.execute({ to: 'alice@example.com', subject: 'x', body: 'y', account: 'missing' }, exec()), /Unknown mailbox account/);
 });
 
+test('mail_send and mail_reply enforce the optional allowedRecipients list', async () => {
+  const transport = transportSpy();
+  const client = await fakeMailbox([{ uid: 1, raw: rawMail({ from: 'bob@example.com', to: 'bot@example.com', subject: 'From Bob', messageId: '<bob@example.com>', body: 'hello' }) }]);
+  const config = pluginConfig({ allowedRecipients: ['alice@example.com'] });
+  const tools = createMailTools(config, { env: { [PASSWORD_ENV]: PASSWORD }, createTransport: () => transport, createImap: () => client });
+  const send = tools.find((tool) => tool.name === 'mail_send');
+  const reply = tools.find((tool) => tool.name === 'mail_reply');
+  await send.execute({ to: 'alice@example.com', subject: 'Allowed', body: 'body' }, exec());
+  await assert.rejects(() => send.execute({ to: 'bob@example.com', subject: 'Blocked', body: 'body' }, exec()), /not allowed by allowedRecipients/);
+  await assert.rejects(() => send.execute({ to: 'alice@example.com, bob@example.com', subject: 'Blocked', body: 'body' }, exec()), /not allowed by allowedRecipients/);
+  await assert.rejects(() => reply.execute({ uid: 1, body: 'Blocked reply' }, exec()), /not allowed by allowedRecipients/);
+  assert.equal(transport.calls.length, 1);
+});
+
 test('mail_list and mail_read operate read-only and return bounded plain text', async () => {
   const rawOne = rawMail({ from: 'Alice <alice@example.com>', to: 'bot@example.com', subject: 'One', messageId: '<one@example.com>', body: 'First body' });
   const rawTwo = rawMail({ from: 'Bob <bob@example.com>', to: 'bot@example.com', subject: 'Two', messageId: '<two@example.com>', body: 'Second body', cc: 'carol@example.com' });

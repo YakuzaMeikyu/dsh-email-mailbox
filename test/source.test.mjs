@@ -356,3 +356,27 @@ test('email kind exposes superagent source contract elements', () => {
   const context = kind.threadContext;
   assert.equal(context.messageId({ meta: { messageId: '<m@x>' } }), '<m@x>');
 });
+
+test('an abort signal closes the IMAP client and stops before the next message', async () => {
+  const env = await setup([
+    { uid: 1, raw: mail({ messageId: '<a1@example.com>' }) },
+    { uid: 2, raw: mail({ messageId: '<a2@example.com>' }) }
+  ]);
+  const controller = new AbortController();
+  env.source.receive = async (trigger) => {
+    env.source.triggers.push(trigger);
+    controller.abort();
+    return 'stored';
+  };
+  await assert.rejects(
+    () => pollSourceOnce({ source: env.source, config: env.config, account: env.account, password, deps: env.deps, signal: controller.signal }),
+    (error) => error?.name === 'AbortError'
+  );
+  assert.equal(env.source.triggers.length, 1);
+  assert.equal(env.source.stateMap.get('email.cursor.INBOX').lastUid, 1);
+  assert.equal(env.client.closes, 1);
+  await assert.rejects(
+    () => pollSourceOnce({ source: env.source, config: env.config, account: env.account, password, deps: env.deps, signal: controller.signal }),
+    (error) => error?.name === 'AbortError'
+  );
+});

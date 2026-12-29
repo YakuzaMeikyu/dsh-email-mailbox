@@ -40,7 +40,19 @@ function packageRootOf(executable) {
 const dshRoot = packageRootOf(findExecutable('dsh'));
 const requireFromDsh = createRequire(path.join(dshRoot, 'package.json'));
 const toolsModulePath = requireFromDsh.resolve('@deepseek-ai/dsh-tools');
+const cordisModulePath = requireFromDsh.resolve('@deepseek-ai/cordis');
 const dshTools = await import(pathToFileURL(toolsModulePath).href);
+const { Context } = await import(pathToFileURL(cordisModulePath).href);
+const plugin = await import(pathToFileURL(path.join(root, 'index.js')).href);
+
+async function waitFor(check, label) {
+  const deadline = Date.now() + 3000;
+  while (Date.now() < deadline) {
+    if (check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`Timed out waiting for ${label}`);
+}
 
 const config = parsePluginConfig({
   accounts: [{
@@ -95,6 +107,64 @@ for (const tool of tools) {
   }
   lines.push(`${tool.name}: ok`);
 }
+const ctx = new Context();
+const registered = [];
+ctx.plugin({
+  name: 'contract-tools',
+  apply(child) {
+    child.provide('tools', {
+      register(tool) {
+        registered.push(tool.name);
+        return () => {
+          const index = registered.indexOf(tool.name);
+          if (index >= 0) registered.splice(index, 1);
+        };
+      }
+    });
+  }
+});
+const pluginFiber = ctx.plugin({ name: plugin.name, inject: plugin.inject, apply: plugin.apply }, {
+  accounts: [{
+    id: 'demo',
+    address: 'bot@example.com',
+    imapHost: 'imap.example.com',
+    smtpHost: 'smtp.example.com',
+    passwordEnv: 'DSH_EMAIL_MAILBOX_PASSWORD'
+  }]
+});
+await waitFor(() => registered.length === 4, 'four mail tools');
+const expectedTools = ['mail_send', 'mail_reply', 'mail_list', 'mail_read'];
+if (JSON.stringify([...registered].sort()) !== JSON.stringify([...expectedTools].sort())) throw new Error(`Unexpected registered tools: ${registered.join(', ')}`);
+const kinds = [];
+const health = [];
+ctx.plugin({
+  name: 'contract-orchestrator',
+  apply(child) {
+    child.provide('orchestrator', {
+      sources: {
+        register(kind) {
+          kinds.push(kind.kind);
+          return () => {};
+        }
+      },
+      context(kind) {
+        return {
+          ready: Promise.resolve(),
+          configured: () => false,
+          config: () => undefined,
+          state: { get: () => undefined, set: () => {} },
+          receive: () => 'stored',
+          report: (entry, value) => health.push({ entry, ...value })
+        };
+      }
+    });
+  }
+});
+await waitFor(() => kinds.length === 1, 'email SourceKind registration');
+if (kinds[0] !== 'email') throw new Error(`Unexpected SourceKind: ${kinds.join(', ')}`);
+await waitFor(() => health.some((item) => item.entry === 'email-mailbox' && item.state === 'paused'), 'watcher health report');
+await pluginFiber.dispose();
+lines.push('cordis: tools, optional orchestrator SourceKind and watcher ok');
 mkdirSync(path.join(root, '.task', 'e2e'), { recursive: true });
 writeFileSync(path.join(root, '.task', 'e2e', 'dsh-tools.txt'), `${lines.join('\n')}\n`);
 console.log(`dsh tool contract passed (${dshRoot}): ${lines.join(', ')}`);
