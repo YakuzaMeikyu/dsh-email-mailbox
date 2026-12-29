@@ -2,7 +2,7 @@
   "schema_version": 1,
   "generator": {
     "name": "state-machine-evidence",
-    "version": "0.2.3",
+    "version": "0.3.0",
     "png_scale": 2
   },
   "acceptance": {
@@ -12,8 +12,8 @@
   },
   "source": {
     "file": "acceptance.yaml",
-    "bytes": 16665,
-    "sha256": "99a57559a5942f3de4eb5fcd3b93b4c1817a62283ca83350e05f50009ec71a7d"
+    "bytes": 16664,
+    "sha256": "873822883ac5ea6e53dd3a598248e567f83e1d2a155cd4fe1679e83d13a6a3b3"
   },
   "machines": [
     {
@@ -31,17 +31,17 @@
       "transition_count": 20,
       "svg": {
         "file": "publish-workflow.svg",
-        "bytes": 28396,
-        "sha256": "62d054512ffcd790f23f13fbced53a8dd26b6458d08ccdc76f26ebf9da4cd54b",
+        "bytes": 28254,
+        "sha256": "7f6a530f00f97a395de2e1c395dc10db0ac4268167def4aba07296d4c5d8884e",
         "width": 5687,
-        "height": 1288
+        "height": 1276
       },
       "png": {
         "file": "publish-workflow.png",
-        "bytes": 1186828,
-        "sha256": "ec8655d72232c42b5a9d9de35d800de238cc6912a70cd2bfd134b3f67ba1a65e",
+        "bytes": 1183866,
+        "sha256": "b505897b5f91e6f05e5a9cf4cc23f3725985582a540b3d1d41fdb32bf1e0db4d",
         "width": 11374,
-        "height": 2576
+        "height": 2552
       },
       "audience": "人类验收者",
       "summary": ".github/workflows/publish.yml 在推送 v* tag 时校验 tag 与 package.json 版本一致，串行运行 npm ci、测试、lint、工具契约与 DSH profile 安装检查，再按 registry 同版本是否已存在决定 npm publish 或跳过。"
@@ -64,14 +64,14 @@
       "svg": {
         "file": "package-install.svg",
         "bytes": 25921,
-        "sha256": "c550a7618e2f5b856a648ff0329ed91b1c6371f3344c46258fa78a23db438012",
+        "sha256": "c8548dfc38799ba90f4fc4d9e19a86c50634154aa9ac6999447909be3a1da379",
         "width": 4100,
         "height": 1199
       },
       "png": {
         "file": "package-install.png",
-        "bytes": 980448,
-        "sha256": "e0cee93b4226eb6fab932238985533e130302c258e059a5ecdb64303bfef89df",
+        "bytes": 980464,
+        "sha256": "9521ba575d1e309d79fe8d8c31691470ecaf7007ae820ee3d40a9c4e594be9ab",
         "width": 8200,
         "height": 2398
       },
@@ -96,14 +96,14 @@
       "svg": {
         "file": "tool-contract.svg",
         "bytes": 22926,
-        "sha256": "66729814a38330fb6a86577fbf05be3dc097067545f3f9d86a177d93196fd555",
+        "sha256": "bae163525d6cacf69946d4b533be19ae0fd12696f57918e128e0514fd3148dd1",
         "width": 3995,
         "height": 1127
       },
       "png": {
         "file": "tool-contract.png",
-        "bytes": 736296,
-        "sha256": "e6de561c5a830ad8176139166606e7acb274d83024fe2915b8b612d836b28b8a",
+        "bytes": 736314,
+        "sha256": "90ea2e0d4084f4e85e93e73769acc07df1d5c06282402d8260718d2f13de4cbd",
         "width": 7990,
         "height": 2254
       },
