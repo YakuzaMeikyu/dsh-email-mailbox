@@ -49,7 +49,7 @@
     "dsh": ">=0.3.0-rc.4 <0.5.0-0"
   },
   "scripts": {
-    "test": "node --test test/config.test.mjs test/message.test.mjs test/source.test.mjs test/tools.test.mjs test/mailbox.test.mjs test/package.test.mjs test/workflows.test.mjs",
+    "test": "node --test test/config.test.mjs test/message.test.mjs test/source.test.mjs test/tools.test.mjs test/mailbox.test.mjs test/package.test.mjs test/workflows.test.mjs test/framework.test.mjs",
     "lint": "pfk lint",
     "state-machine": "pfk state-machine",
     "verify": "pfk verify"
@@ -60,6 +60,7 @@
     "nodemailer": "11.4.1"
   },
   "devDependencies": {
+    "@yakuzaryo/project-framework-kit": "0.3.0",
     "hoodiecrow-imap": "3.3.1",
     "smtp-server": "3.23.5"
   }
