@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "generator": {
+    "name": "state-machine-evidence",
+    "version": "0.2.3",
+    "png_scale": 2
+  },
+  "acceptance": {
+    "kind": "pr",
+    "id": "npm-publish",
+    "title": "npm 发布 @yakuzaryo/dsh-email-mailbox 与全新 DSH profile 安装"
+  },
+  "source": {
+    "file": "acceptance.yaml",
+    "bytes": 16665,
+    "sha256": "99a57559a5942f3de4eb5fcd3b93b4c1817a62283ca83350e05f50009ec71a7d"
+  },
+  "machines": [
+    {
+      "id": "publish-workflow",
+      "title": "GitHub Actions 发布：tag -> 校验 -> 版本探测 -> npm publish",
+      "initial": "tag-push",
+      "direction": "LR",
+      "terminal_states": [
+        "tag-mismatch",
+        "published",
+        "already-published",
+        "failure"
+      ],
+      "state_count": 15,
+      "transition_count": 20,
+      "svg": {
+        "file": "publish-workflow.svg",
+        "bytes": 28396,
+        "sha256": "62d054512ffcd790f23f13fbced53a8dd26b6458d08ccdc76f26ebf9da4cd54b",
+        "width": 5687,
+        "height": 1288
+      },
+      "png": {
+        "file": "publish-workflow.png",
+        "bytes": 1186828,
+        "sha256": "ec8655d72232c42b5a9d9de35d800de238cc6912a70cd2bfd134b3f67ba1a65e",
+        "width": 11374,
+        "height": 2576
+      },
+      "audience": "人类验收者",
+      "summary": ".github/workflows/publish.yml 在推送 v* tag 时校验 tag 与 package.json 版本一致，串行运行 npm ci、测试、lint、工具契约与 DSH profile 安装检查，再按 registry 同版本是否已存在决定 npm publish 或跳过。"
+    },
+    {
+      "id": "package-install",
+      "title": "包清单、npm pack 与全新 DSH profile 安装",
+      "initial": "manifest",
+      "direction": "LR",
+      "terminal_states": [
+        "manifest-fail",
+        "pack-fail",
+        "report",
+        "command-fail",
+        "bundles-fail",
+        "dump-fail"
+      ],
+      "state_count": 13,
+      "transition_count": 14,
+      "svg": {
+        "file": "package-install.svg",
+        "bytes": 25921,
+        "sha256": "c550a7618e2f5b856a648ff0329ed91b1c6371f3344c46258fa78a23db438012",
+        "width": 4100,
+        "height": 1199
+      },
+      "png": {
+        "file": "package-install.png",
+        "bytes": 980448,
+        "sha256": "e0cee93b4226eb6fab932238985533e130302c258e059a5ecdb64303bfef89df",
+        "width": 8200,
+        "height": 2398
+      },
+      "audience": "人类验收者",
+      "summary": "test/package.test.mjs 校验作用域包名、publishConfig、bundle 清单与 npm pack 文件集合；scripts/e2e-dsh.mjs 把 tarball 安装进全新 DSH_HOME 的 mailbox profile，校验 bundles 记录与 --dump-config 组合结果。"
+    },
+    {
+      "id": "tool-contract",
+      "title": "DSH 工具契约、注册与可选 orchestrator SourceKind",
+      "initial": "locate-dsh",
+      "direction": "LR",
+      "terminal_states": [
+        "setup-fail",
+        "tools-fail",
+        "register-fail",
+        "kind-fail",
+        "health-fail",
+        "report"
+      ],
+      "state_count": 13,
+      "transition_count": 13,
+      "svg": {
+        "file": "tool-contract.svg",
+        "bytes": 22926,
+        "sha256": "66729814a38330fb6a86577fbf05be3dc097067545f3f9d86a177d93196fd555",
+        "width": 3995,
+        "height": 1127
+      },
+      "png": {
+        "file": "tool-contract.png",
+        "bytes": 736296,
+        "sha256": "e6de561c5a830ad8176139166606e7acb274d83024fe2915b8b612d836b28b8a",
+        "width": 7990,
+        "height": 2254
+      },
+      "audience": "人类验收者",
+      "summary": "scripts/e2e-dsh-tools.mjs 用已安装 DSH 的 @deepseek-ai/dsh-tools 校验 mail_send、mail_reply、mail_list、mail_read 的参数与输出 Schema、执行与 render，并检查插件注册四个工具及可选 orchestrator 的 email SourceKind 和 watcher 健康上报。"
+    }
+  ]
+}

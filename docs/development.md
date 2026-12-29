@@ -19,6 +19,7 @@ npm run lint
 - `test/source.test.mjs`：Trigger 构造、过滤、机器人标记、自动化/退信跳过、首次启用历史跳过与显式回灌、线程模式、UID 游标与 UIDVALIDITY、receive 失败重试、批量上限、abort、watcher 健康、Channel 回信与失败分类、SourceKind 契约。
 - `test/tools.test.mjs`：`apply` 注册工具与可选 orchestrator 注入、四个工具的参数校验与输出、只读列表/读取、回复线程头、`allowedRecipients` 外发白名单、bundle 清单。
 - `test/mailbox.test.mjs`：用 `hoodiecrow-imap` 启动本地 IMAP、用 `smtp-server` 启动本地 SMTP，驱动真实 `imapflow`/`nodemailer`/`mailparser` 完成发送、列表、读取、回复、Source 轮询与 Channel 回信，并断言未修改 `\Seen` 标志。
+- `test/package.test.mjs`：包名、`publishConfig`、bundle 清单与 `npm pack` 内容（只打包运行时文件，不打包测试、脚本与开发证据）。
 
 测试不读取真实邮箱凭据，也不访问外网。
 
@@ -37,9 +38,15 @@ npm run verify -- latest
 1. `npm test`
 2. `npm run lint`
 3. `node scripts/e2e-dsh-tools.mjs`：用已安装 DSH 的 `@deepseek-ai/dsh-tools` 校验工具参数与输出 JSON Schema。
-4. `node scripts/e2e-dsh.mjs`：在临时 `DSH_HOME` 里用 `dsh plugin --profile mailbox add <本仓库>` 安装，再 `--dump-config` 确认 bundle 层被组合。
+4. `node scripts/e2e-dsh.mjs`：用 `npm pack` 生成 tarball，在临时 `DSH_HOME` 里用 `dsh plugin --profile mailbox add file:<tarball>` 安装，再 `--dump-config` 确认 bundle 层被组合。
 
 完成标准：manifest `verdict=pass`、`git_sha` 等于最终提交、工作区干净。manifests 位于 `.task/evidence/`（已忽略，不入库）。
+
+## 发布
+
+- npm 包名 `@yakuzaryo/dsh-email-mailbox`，`publishConfig` 固定 `https://registry.npmjs.org` 与 `access: public`。
+- `.github/workflows/publish.yml` 在推送 `v<version>` tag 时校验 tag 与 `package.json` 版本一致，运行 `npm test`、`npm run lint`、`node scripts/e2e-dsh-tools.mjs`、`node scripts/e2e-dsh.mjs`，然后发布尚未发布的版本；需要 npm Trusted Publishing 或 `NPM_TOKEN` secret。
+- 本地发布：先 `npm run verify -- run --feature mailbox`，再在已登录 npm 的环境执行 `npm publish --access public --registry=https://registry.npmjs.org`；发布后用全新 `DSH_HOME` 执行 `dsh plugin --profile mailbox add @yakuzaryo/dsh-email-mailbox@<version>` 并 `--dump-config` 验证 registry 安装。
 
 ## 状态机证据
 

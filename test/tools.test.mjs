@@ -245,12 +245,12 @@ test('mail_reply reads the original and sends threading headers to its sender', 
 
 test('package manifest and cordis patch describe an installable DSH bundle', async () => {
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.name, 'dsh-email-mailbox');
+  assert.equal(manifest.name, '@yakuzaryo/dsh-email-mailbox');
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml');
   assert.ok(manifest.files.includes('cordis.patch.yml'));
   assert.ok(manifest.files.includes('lib'));
   assert.match(manifest.engines.dsh, />=0\.3\.0-rc\.4/);
   const patch = await readFile(new URL('../cordis.patch.yml', import.meta.url), 'utf8');
   assert.match(patch, /id: dsh-email-mailbox/);
-  assert.match(patch, /name: dsh-email-mailbox/);
+  assert.match(patch, /name: '@yakuzaryo\/dsh-email-mailbox'/);
 });
